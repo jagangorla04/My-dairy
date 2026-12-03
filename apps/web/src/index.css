@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --color-dairy-50: #f0fdf4;
+  --color-dairy-100: #dcfce7;
+  --color-dairy-200: #bbf7d0;
+  --color-dairy-600: #16a34a;
+  --color-dairy-700: #15803d;
+  --color-dairy-800: #166534;
+  --color-dairy-900: #14532d;
+}
+
+@layer base {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select,
+  input {
+    touch-action: manipulation;
+  }
+
+  :where(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.main-safe-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .main-safe-bottom {
+    padding-bottom: 3rem;
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "my-dairy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "My Dairy - Production-oriented dairy milk management application (Phase 1 Foundation)",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@my-dairy/api",
+    "dev:web": "npm run dev --workspace=@my-dairy/web",
+    "build": "npm run build --workspace=@my-dairy/web",
+    "build:web": "npm run build --workspace=@my-dairy/web",
+    "typecheck": "npm run typecheck --workspace=@my-dairy/api && npm run typecheck --workspace=@my-dairy/web",
+    "typecheck:api": "npm run typecheck --workspace=@my-dairy/api",
+    "typecheck:web": "npm run typecheck --workspace=@my-dairy/web",
+    "test": "npm run test --workspace=@my-dairy/api && npm run test --workspace=@my-dairy/web",
+    "test:api": "npm run test --workspace=@my-dairy/api",
+    "test:web": "npm run test --workspace=@my-dairy/web",
+    "db:migrate:local": "npm run db:migrate:local --workspace=@my-dairy/api",
+    "db:migrate:prod": "npm run db:migrate:prod --workspace=@my-dairy/api",
+    "db:migrations:list:local": "npm run db:migrations:list:local --workspace=@my-dairy/api",
+    "db:migrations:list:prod": "npm run db:migrations:list:prod --workspace=@my-dairy/api",
+    "db:backup:local": "npm run db:backup:local --workspace=@my-dairy/api",
+    "db:backup:prod": "npm run db:backup:prod --workspace=@my-dairy/api",
+    "deploy:api": "npm run deploy:prod --workspace=@my-dairy/api",
+    "deploy:web": "npm run deploy:prod --workspace=@my-dairy/web",
+    "validate": "npm run typecheck && npm run test && npm run build"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

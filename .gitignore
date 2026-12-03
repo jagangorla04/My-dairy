@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+apps/*/dist/
+.vite/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+apps/*/.dev.vars
+apps/*/.env
+apps/*/.env.*
+
+# Cloudflare Wrangler local state & D1 local sqlite
+.wrangler/
+apps/*/.wrangler/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Coverage & test artifacts
+coverage/
+apps/*/coverage/
+
+# Backups / SQL dumps (never commit real customer backups to git)
+backups/
+*.sql.bak
+*.sqlite
+*.sqlite3
