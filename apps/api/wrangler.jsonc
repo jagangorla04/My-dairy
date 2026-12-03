@@ -32,7 +32,7 @@
         {
           "binding": "DB",
           "database_name": "my-dairy-db-production",
-          "database_id": "REPLACE_WITH_PRODUCTION_D1_DATABASE_ID",
+          "database_id": "f7ac443e-685c-4c0f-b829-21a255528d27",
           "migrations_dir": "../../db/migrations",
           "migrations_table": "d1_migrations"
         }
