@@ -5,6 +5,7 @@ import { handleAuthRoutes } from './routes/auth';
 import { handleBillingRoutes } from './routes/billing';
 import { handleCustomersRoutes } from './routes/customers';
 import { handleDeliveriesRoutes } from './routes/deliveries';
+import { handleExpensesRoutes } from './routes/expenses';
 import { handleHealthRoute } from './routes/health';
 import { handlePaymentsRoutes } from './routes/payments';
 import { handleReportsRoutes } from './routes/reports';
@@ -48,6 +49,16 @@ export function createApp() {
           response = await handleBillingRoutes(request, url, env.DB, config, requestId);
         } else if (path === '/api/payments') {
           response = await handlePaymentsRoutes(request, url, env.DB, config, requestId);
+        } else if (
+          path === '/api/expenses' ||
+          path.startsWith('/api/expenses/') ||
+          path === '/api/expense-categories' ||
+          path.startsWith('/api/expense-categories/') ||
+          path === '/api/animals' ||
+          path.startsWith('/api/animals/') ||
+          path.startsWith('/api/reports/expenses')
+        ) {
+          response = await handleExpensesRoutes(request, url, env.DB, config, requestId);
         } else if (path.startsWith('/api/reports/')) {
           response = await handleReportsRoutes(request, url, env.DB, config, requestId);
         } else if (path === '/api/settings') {

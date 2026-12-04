@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   ApiClientError,
   changePassword,
@@ -40,6 +41,7 @@ import { StatusBadge } from '../ui/StatusBadge';
 
 export function SettingsScreenView() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const isOwner = user?.role === 'owner';
   const { isOnline } = useNetworkStatus();
   const queryClient = useQueryClient();
@@ -73,6 +75,7 @@ export function SettingsScreenView() {
     defaultRateRupees?: string;
     contactPhone?: string;
     billFooterNote?: string;
+    managerCanRecordExpenses?: boolean;
   }>({});
   const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
   const [settingsErr, setSettingsErr] = useState<string | null>(null);
@@ -83,6 +86,10 @@ export function SettingsScreenView() {
     (loadedSettings ? (loadedSettings.defaultRatePaise / 100).toFixed(0) : '60');
   const contactPhone = settingsDraft.contactPhone ?? loadedSettings?.contactPhone ?? '';
   const billFooterNote = settingsDraft.billFooterNote ?? loadedSettings?.billFooterNote ?? '';
+  const managerCanRecordExpenses =
+    settingsDraft.managerCanRecordExpenses ??
+    loadedSettings?.managerCanRecordExpenses ??
+    false;
 
   const settingsMutation = useMutation({
     mutationFn: updateSettings,
@@ -185,6 +192,7 @@ export function SettingsScreenView() {
       defaultRatePaise: ratePaise,
       contactPhone: contactPhone.trim(),
       billFooterNote: billFooterNote.trim(),
+      managerCanRecordExpenses,
     });
   };
 
@@ -294,6 +302,31 @@ export function SettingsScreenView() {
           onChangeText={(val) => setSettingsDraft((d) => ({ ...d, billFooterNote: val }))}
           style={[styles.input, !isOwner && styles.readOnlyInput]}
         />
+
+        <Pressable
+          testID="toggle-manager-expenses-btn"
+          accessibilityRole="switch"
+          accessibilityState={{ checked: managerCanRecordExpenses, disabled: !isOwner || !isOnline }}
+          disabled={!isOwner || !isOnline}
+          onPress={() =>
+            setSettingsDraft((d) => ({
+              ...d,
+              managerCanRecordExpenses: !managerCanRecordExpenses,
+            }))
+          }
+          style={styles.listRow}
+        >
+          <View style={styles.flex}>
+            <Text style={styles.label}>{t.allowManagerExpenses}</Text>
+            <Text style={styles.noteText}>
+              {managerCanRecordExpenses ? 'Enabled (Manager can record new expenses)' : 'Disabled (Owner-only entry)'}
+            </Text>
+          </View>
+          <StatusBadge
+            tone={managerCanRecordExpenses ? 'success' : 'neutral'}
+            label={managerCanRecordExpenses ? 'ON' : 'OFF'}
+          />
+        </Pressable>
 
         {isOwner ? (
           <Pressable

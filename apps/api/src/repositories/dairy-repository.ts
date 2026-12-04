@@ -10,6 +10,7 @@ export interface DairySettings {
   defaultRatePaise: number;
   contactPhone: string;
   billFooterNote: string;
+  managerCanRecordExpenses: boolean;
   updatedAt: string;
 }
 
@@ -180,7 +181,9 @@ export class DairyRepository {
   async getSettings(): Promise<DairySettings> {
     const row = await this.db
       .prepare(
-        `SELECT dairy_name, default_rate_paise, contact_phone, bill_footer_note, updated_at
+        `SELECT dairy_name, default_rate_paise, contact_phone, bill_footer_note,
+                COALESCE(manager_can_record_expenses, 0) AS manager_can_record_expenses,
+                updated_at
          FROM dairy_settings WHERE id = 1 LIMIT 1`
       )
       .first<{
@@ -188,6 +191,7 @@ export class DairyRepository {
         default_rate_paise: number;
         contact_phone: string;
         bill_footer_note: string;
+        manager_can_record_expenses: number;
         updated_at: string;
       }>();
 
@@ -197,6 +201,7 @@ export class DairyRepository {
         defaultRatePaise: 6000,
         contactPhone: '',
         billFooterNote: 'Cash payment due by 5th of next month. Thank you!',
+        managerCanRecordExpenses: false,
         updatedAt: new Date().toISOString(),
       };
     }
@@ -206,6 +211,7 @@ export class DairyRepository {
       defaultRatePaise: row.default_rate_paise,
       contactPhone: row.contact_phone,
       billFooterNote: row.bill_footer_note,
+      managerCanRecordExpenses: row.manager_can_record_expenses === 1,
       updatedAt: row.updated_at,
     };
   }
@@ -215,6 +221,7 @@ export class DairyRepository {
     defaultRatePaise?: number;
     contactPhone?: string;
     billFooterNote?: string;
+    managerCanRecordExpenses?: boolean;
   }): Promise<DairySettings> {
     const current = await this.getSettings();
     const now = new Date().toISOString();
@@ -223,21 +230,34 @@ export class DairyRepository {
       defaultRatePaise: input.defaultRatePaise ?? current.defaultRatePaise,
       contactPhone: input.contactPhone ?? current.contactPhone,
       billFooterNote: input.billFooterNote ?? current.billFooterNote,
+      managerCanRecordExpenses:
+        input.managerCanRecordExpenses ?? current.managerCanRecordExpenses,
       updatedAt: now,
     };
 
     await this.db
       .prepare(
-        `INSERT INTO dairy_settings (id, dairy_name, default_rate_paise, contact_phone, bill_footer_note, updated_at)
-         VALUES (1, ?1, ?2, ?3, ?4, ?5)
+        `INSERT INTO dairy_settings (
+           id, dairy_name, default_rate_paise, contact_phone, bill_footer_note,
+           manager_can_record_expenses, updated_at
+         )
+         VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT(id) DO UPDATE SET
            dairy_name = excluded.dairy_name,
            default_rate_paise = excluded.default_rate_paise,
            contact_phone = excluded.contact_phone,
            bill_footer_note = excluded.bill_footer_note,
+           manager_can_record_expenses = excluded.manager_can_record_expenses,
            updated_at = excluded.updated_at`
       )
-      .bind(next.dairyName, next.defaultRatePaise, next.contactPhone, next.billFooterNote, now)
+      .bind(
+        next.dairyName,
+        next.defaultRatePaise,
+        next.contactPhone,
+        next.billFooterNote,
+        next.managerCanRecordExpenses ? 1 : 0,
+        now
+      )
       .run();
 
     return next;

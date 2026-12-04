@@ -78,6 +78,28 @@ export interface MobileTranslations {
   updatingApp: string;
   appUpToDate: string;
   currentVersionLabel: string;
+  headerExpenses: string;
+  headerAddExpense: string;
+  headerExpenseDetail: string;
+  headerExpenseReports: string;
+  headerAnimals: string;
+  feedLabel: string;
+  medicineLabel: string;
+  otherExpenseLabel: string;
+  todayFeed: string;
+  todayMedicine: string;
+  monthFeed: string;
+  monthMedicine: string;
+  totalMonthExpenses: string;
+  supplierOutstanding: string;
+  addExpenseBtn: string;
+  operatingSurplus: string;
+  milkSalesRevenue: string;
+  paidStatus: string;
+  unpaidStatus: string;
+  exportExcelCsv: string;
+  animalsTitle: string;
+  allowManagerExpenses: string;
 }
 
 const EN: MobileTranslations = {
@@ -158,6 +180,28 @@ const EN: MobileTranslations = {
   updatingApp: 'Updating App...',
   appUpToDate: 'App is up to date',
   currentVersionLabel: 'Installed Version',
+  headerExpenses: 'Dairy Expenses',
+  headerAddExpense: 'Add Expense',
+  headerExpenseDetail: 'Expense Details',
+  headerExpenseReports: 'P&L & Expense Reports',
+  headerAnimals: 'Dairy Animals',
+  feedLabel: 'Feed',
+  medicineLabel: 'Medicine',
+  otherExpenseLabel: 'Other',
+  todayFeed: "Today's Feed",
+  todayMedicine: "Today's Medicine",
+  monthFeed: 'Month Feed',
+  monthMedicine: 'Month Medicine',
+  totalMonthExpenses: 'Month Expenses',
+  supplierOutstanding: 'Supplier Due',
+  addExpenseBtn: 'Add Expense',
+  operatingSurplus: 'Operating Surplus',
+  milkSalesRevenue: 'Milk Sales Revenue',
+  paidStatus: 'Paid',
+  unpaidStatus: 'Unpaid',
+  exportExcelCsv: 'Export Excel (.csv)',
+  animalsTitle: 'Dairy Animals',
+  allowManagerExpenses: 'Allow Manager to Record Expenses',
 };
 
 const TE: MobileTranslations = {
@@ -238,6 +282,28 @@ const TE: MobileTranslations = {
   updatingApp: 'అప్‌డేట్ అవుతోంది...',
   appUpToDate: 'మీ యాప్ తాజాగా ఉంది',
   currentVersionLabel: 'ప్రస్తుత వెర్షన్',
+  headerExpenses: 'డెయిరీ ఖర్చులు (మేత & మందులు)',
+  headerAddExpense: 'కొత్త ఖర్చు నమోదు',
+  headerExpenseDetail: 'ఖర్చు వివరాలు',
+  headerExpenseReports: 'లాభ నష్టాలు & ఖర్చు నివేదికలు',
+  headerAnimals: 'పశువుల వివరాలు',
+  feedLabel: 'పశుగ్రాసం / మేత',
+  medicineLabel: 'మందులు / వైద్యం',
+  otherExpenseLabel: 'ఇతర ఖర్చులు',
+  todayFeed: 'నేటి మేత ఖర్చు',
+  todayMedicine: 'నేటి మందుల ఖర్చు',
+  monthFeed: 'నెల మేత ఖర్చు',
+  monthMedicine: 'నెల మందుల ఖర్చు',
+  totalMonthExpenses: 'మొత్తం నెల ఖర్చులు',
+  supplierOutstanding: 'వ్యాపారుల బాకీ',
+  addExpenseBtn: 'ఖర్చు నమోదు చేయండి',
+  operatingSurplus: 'డెయిరీ మిగులు (అమ్మకాలు - ఖర్చులు)',
+  milkSalesRevenue: 'పాల అమ్మకాల ఆదాయం',
+  paidStatus: 'చెల్లించాము',
+  unpaidStatus: 'బాకీ ఉంది',
+  exportExcelCsv: 'ఎక్సెల్ (.csv) డౌన్‌లోడ్',
+  animalsTitle: 'పశువుల రిజిస్టర్',
+  allowManagerExpenses: 'మేనేజర్ ఖర్చులు నమోదు చేయడానికి అనుమతి',
 };
 
 export function getTranslations(lang: AppLanguage): MobileTranslations {

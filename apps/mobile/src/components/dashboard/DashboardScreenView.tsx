@@ -41,6 +41,7 @@ export interface DashboardNavigation {
   onEveningDelivery: () => void;
   onCustomers: () => void;
   onPayments: () => void;
+  onExpenses?: () => void;
 }
 
 export function DashboardScreenView({ navigation }: { navigation: DashboardNavigation }) {
@@ -366,6 +367,23 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
           </View>
           <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
         </Pressable>
+
+        {navigation.onExpenses ? (
+          <Pressable
+            testID="qa-expenses"
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionPressed]}
+            onPress={navigation.onExpenses}
+          >
+            <Ionicons name="wallet-outline" size={22} color={DAIRY_COLORS.primary700} />
+            <View style={styles.actionTextCol}>
+              <Text style={styles.actionTitle}>{t.headerExpenses}</Text>
+              <Text style={styles.actionSub}>
+                {t.feedLabel} · {t.medicineLabel} · {t.operatingSurplus}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
     </ScreenContainer>
   );

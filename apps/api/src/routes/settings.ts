@@ -14,6 +14,7 @@ const updateSettingsSchema = z
     defaultRatePaise: z.number().int().min(100).max(1_000_000).optional(),
     contactPhone: z.string().trim().max(20).optional(),
     billFooterNote: z.string().trim().max(250).optional(),
+    managerCanRecordExpenses: z.boolean().optional(),
   })
   .refine((obj) => Object.keys(obj).length > 0, {
     message: 'Provide at least one setting to update',

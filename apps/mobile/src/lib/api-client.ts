@@ -2,6 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { MOBILE_CONFIG } from '../config/env';
 import type { AuthUser, MobileAuthSessionResponse, UserRole, UserSessionInfo } from '../types/auth';
 import type {
+  AnimalRecord,
+  AnimalScope,
   AuditLogRecord,
   BulkDeliveryEntryInput,
   BulkDeliveryResult,
@@ -9,9 +11,18 @@ import type {
   CustomerDeliveryHistoryRecord,
   CustomerRateHistoryRecord,
   CustomerRecord,
+  DairyExpenseRecord,
   DairySettings,
   DeliverySession,
   DeliveryStatus,
+  ExpenseAuditRecord,
+  ExpenseCategoryRecord,
+  ExpenseExportType,
+  ExpenseGroupType,
+  ExpensePaymentStatus,
+  ExpensePeriod,
+  ExpenseSummaryReport,
+  ExpenseUnit,
   MonthlyBillRecord,
   SessionDeliveryItem,
   SummaryReportData,
@@ -435,12 +446,238 @@ export function updateSettings(
     defaultRatePaise: number;
     contactPhone: string;
     billFooterNote: string;
+    managerCanRecordExpenses: boolean;
   }>
 ): Promise<{ settings: DairySettings }> {
   return apiRequest<{ settings: DairySettings }>('/api/settings', {
     method: 'PATCH',
     body: JSON.stringify(input),
   });
+}
+
+export function listExpenseCategories(
+  includeInactive = true
+): Promise<{ categories: ExpenseCategoryRecord[] }> {
+  return apiRequest<{ categories: ExpenseCategoryRecord[] }>(
+    `/api/expense-categories?includeInactive=${includeInactive ? 'true' : 'false'}`
+  );
+}
+
+export function createExpenseCategory(input: {
+  groupType: ExpenseGroupType;
+  name: string;
+  teluguName?: string;
+  sortOrder?: number;
+}): Promise<{ category: ExpenseCategoryRecord }> {
+  return apiRequest<{ category: ExpenseCategoryRecord }>('/api/expense-categories', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateExpenseCategory(
+  id: string,
+  input: { name?: string; teluguName?: string; isActive?: boolean; sortOrder?: number }
+): Promise<{ category: ExpenseCategoryRecord }> {
+  return apiRequest<{ category: ExpenseCategoryRecord }>(
+    `/api/expense-categories/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export function listAnimals(includeInactive = true): Promise<{ animals: AnimalRecord[] }> {
+  return apiRequest<{ animals: AnimalRecord[] }>(
+    `/api/animals?includeInactive=${includeInactive ? 'true' : 'false'}`
+  );
+}
+
+export function createAnimal(input: {
+  tagOrName: string;
+  animalType: string;
+  purchaseDate?: string | null;
+  notes?: string;
+}): Promise<{ animal: AnimalRecord }> {
+  return apiRequest<{ animal: AnimalRecord }>('/api/animals', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateAnimal(
+  id: string,
+  input: {
+    tagOrName?: string;
+    animalType?: string;
+    purchaseDate?: string | null;
+    isActive?: boolean;
+    notes?: string;
+  }
+): Promise<{ animal: AnimalRecord }> {
+  return apiRequest<{ animal: AnimalRecord }>(`/api/animals/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function listExpenses(filters?: {
+  from?: string;
+  to?: string;
+  groupType?: ExpenseGroupType;
+  categoryId?: string;
+  paymentStatus?: ExpensePaymentStatus;
+  supplier?: string;
+  animalId?: string;
+  search?: string;
+  limit?: number;
+}): Promise<{ expenses: DairyExpenseRecord[] }> {
+  const qs = new URLSearchParams();
+  if (filters?.from) qs.set('from', filters.from);
+  if (filters?.to) qs.set('to', filters.to);
+  if (filters?.groupType) qs.set('groupType', filters.groupType);
+  if (filters?.categoryId) qs.set('categoryId', filters.categoryId);
+  if (filters?.paymentStatus) qs.set('paymentStatus', filters.paymentStatus);
+  if (filters?.supplier) qs.set('supplier', filters.supplier);
+  if (filters?.animalId) qs.set('animalId', filters.animalId);
+  if (filters?.search) qs.set('search', filters.search);
+  if (filters?.limit) qs.set('limit', String(filters.limit));
+  const queryStr = qs.toString();
+  return apiRequest<{ expenses: DairyExpenseRecord[] }>(
+    `/api/expenses${queryStr ? `?${queryStr}` : ''}`
+  );
+}
+
+export function getExpenseDetails(
+  id: string
+): Promise<{ expense: DairyExpenseRecord; auditLogs: ExpenseAuditRecord[] }> {
+  return apiRequest<{ expense: DairyExpenseRecord; auditLogs: ExpenseAuditRecord[] }>(
+    `/api/expenses/${encodeURIComponent(id)}`
+  );
+}
+
+export function createExpense(input: {
+  categoryId: string;
+  itemName: string;
+  purchaseDate: string;
+  quantityMilli: number;
+  unit: ExpenseUnit;
+  unitPricePaise: number;
+  totalAmountPaise?: number;
+  supplierName?: string;
+  paymentMethod?: 'cash';
+  paymentStatus: ExpensePaymentStatus;
+  animalScope?: AnimalScope;
+  animalIds?: string[];
+  doctorName?: string;
+  treatmentPurpose?: string;
+  followUpDate?: string | null;
+  notes?: string;
+}): Promise<{ expense: DairyExpenseRecord }> {
+  return apiRequest<{ expense: DairyExpenseRecord }>('/api/expenses', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateExpense(
+  id: string,
+  input: Partial<{
+    categoryId: string;
+    itemName: string;
+    purchaseDate: string;
+    quantityMilli: number;
+    unit: ExpenseUnit;
+    unitPricePaise: number;
+    totalAmountPaise: number;
+    supplierName: string;
+    paymentStatus: ExpensePaymentStatus;
+    animalScope: AnimalScope;
+    animalIds: string[];
+    doctorName: string;
+    treatmentPurpose: string;
+    followUpDate: string | null;
+    isFinalized: boolean;
+    notes: string;
+  }>
+): Promise<{ expense: DairyExpenseRecord }> {
+  return apiRequest<{ expense: DairyExpenseRecord }>(`/api/expenses/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteExpense(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiRequest<{ deleted: boolean; id: string }>(`/api/expenses/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function getExpenseSummaryReport(params?: {
+  period?: ExpensePeriod;
+  date?: string;
+  month?: string;
+  from?: string;
+  to?: string;
+}): Promise<ExpenseSummaryReport> {
+  const qs = new URLSearchParams();
+  if (params?.period) qs.set('period', params.period);
+  if (params?.date) qs.set('date', params.date);
+  if (params?.month) qs.set('month', params.month);
+  if (params?.from) qs.set('from', params.from);
+  if (params?.to) qs.set('to', params.to);
+  const q = qs.toString();
+  return apiRequest<ExpenseSummaryReport>(`/api/reports/expenses/summary${q ? `?${q}` : ''}`);
+}
+
+export async function downloadExpenseCsvText(params: {
+  type: ExpenseExportType;
+  period?: ExpensePeriod;
+  date?: string;
+  month?: string;
+  from?: string;
+  to?: string;
+}): Promise<{ filename: string; csv: string }> {
+  const qs = new URLSearchParams();
+  qs.set('type', params.type);
+  if (params.period) qs.set('period', params.period);
+  if (params.date) qs.set('date', params.date);
+  if (params.month) qs.set('month', params.month);
+  if (params.from) qs.set('from', params.from);
+  if (params.to) qs.set('to', params.to);
+
+  const headers = new Headers();
+  headers.set('X-My-Dairy-Client', MOBILE_CONFIG.clientHeaderValue);
+  headers.set('Accept', 'text/csv');
+  if (sessionMemory.sessionToken) {
+    headers.set('Authorization', `Bearer ${sessionMemory.sessionToken}`);
+  }
+
+  const response = await fetch(buildUrl(`/api/reports/expenses/export?${qs.toString()}`), {
+    method: 'GET',
+    headers,
+    credentials: 'omit',
+  });
+
+  if (!response.ok) {
+    let message = `Export failed with status ${response.status}`;
+    try {
+      const errBody = (await response.json()) as Partial<ApiErrorEnvelope>;
+      if (errBody.error?.message) {
+        message = errBody.error.message;
+      }
+    } catch {
+      // Ignore parse fallback
+    }
+    throw new ApiClientError(message, { status: response.status, code: 'EXPORT_ERROR' });
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  const match = disposition.match(/filename="([^"]+)"/);
+  const filename = match?.[1] ?? `my-dairy-${params.type}.csv`;
+  const csv = await response.text();
+  return { filename, csv };
 }
 
 export function listUsers(): Promise<{ users: AuthUser[] }> {

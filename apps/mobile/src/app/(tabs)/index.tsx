@@ -14,6 +14,7 @@ export default function HomeScreen() {
           router.push({ pathname: '/(tabs)/delivery', params: { session: 'evening' } }),
         onCustomers: () => router.push('/(tabs)/customers'),
         onPayments: () => router.push('/(tabs)/payments'),
+        onExpenses: () => router.push('/expenses'),
       }}
     />
   );

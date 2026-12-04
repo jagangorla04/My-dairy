@@ -190,6 +190,27 @@ export function formatIndianDate(yyyyMmDd: string): string {
   return Number.isNaN(date.getTime()) ? yyyyMmDd : indianDisplayDateFormatter.format(date);
 }
 
+export function calculateExpenseTotalPaise(
+  quantityMilli: number,
+  unitPricePaise: number
+): number {
+  if (quantityMilli <= 0 || unitPricePaise <= 0) {
+    return 0;
+  }
+  const scaled = BigInt(quantityMilli) * BigInt(unitPricePaise) + 500n;
+  return Number(scaled / 1000n);
+}
+
+export function formatMilliUnits(quantityMilli: number, unit?: string): string {
+  const whole = Math.trunc(quantityMilli / 1000);
+  const rem = Math.abs(quantityMilli % 1000);
+  const numStr =
+    rem === 0
+      ? String(whole)
+      : `${whole}.${String(rem).padStart(3, '0').replace(/0+$/, '')}`;
+  return unit ? `${numStr} ${unit}` : numStr;
+}
+
 export function formatIndianDateTime(isoTimestamp: string): string {
   const date = new Date(isoTimestamp);
   return Number.isNaN(date.getTime()) ? isoTimestamp : indianDateTimeFormatter.format(date);

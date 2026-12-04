@@ -84,6 +84,51 @@ export default function MoreTabScreen() {
 
       <Text style={[styles.sectionTitle, { marginTop: DAIRY_SPACING.md }]}>Operations &amp; Admin</Text>
       <View style={styles.menuList}>
+        <Pressable onPress={() => router.push('/expenses')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="wallet-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>{t.headerExpenses}</Text>
+                <Text style={styles.menuSub}>
+                  Feed, Veterinary medicines, supplier dues &amp; dairy costs
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/expenses/reports')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="analytics-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>{t.headerExpenseReports}</Text>
+                <Text style={styles.menuSub}>
+                  Operating surplus, supplier/animal reports &amp; Excel (.csv) export
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/animals')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="paw-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>{t.headerAnimals}</Text>
+                <Text style={styles.menuSub}>
+                  Buffalo &amp; cow register for animal-wise feed &amp; medicine tracking
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+
         <Pressable onPress={() => router.push('/billing')}>
           <DairyCard style={styles.menuCard}>
             <View style={styles.menuRow}>

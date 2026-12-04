@@ -63,6 +63,11 @@ function RootNavigator() {
       <Stack.Screen name="billing/index" options={{ title: t.headerBilling }} />
       <Stack.Screen name="reports/index" options={{ title: t.headerReports }} />
       <Stack.Screen name="settings/index" options={{ title: t.headerSettings }} />
+      <Stack.Screen name="expenses/index" options={{ title: t.headerExpenses }} />
+      <Stack.Screen name="expenses/new" options={{ title: t.headerAddExpense }} />
+      <Stack.Screen name="expenses/[id]" options={{ title: t.headerExpenseDetail }} />
+      <Stack.Screen name="expenses/reports" options={{ title: t.headerExpenseReports }} />
+      <Stack.Screen name="animals/index" options={{ title: t.headerAnimals }} />
     </Stack>
   );
 }

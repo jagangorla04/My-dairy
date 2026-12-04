@@ -33,6 +33,7 @@ export class DairyService {
       defaultRatePaise?: number;
       contactPhone?: string;
       billFooterNote?: string;
+      managerCanRecordExpenses?: boolean;
     }
   ): Promise<DairySettings> {
     const updated = await this.dairyRepo.updateSettings(input);
@@ -41,7 +42,7 @@ export class DairyService {
       action: 'SETTINGS_UPDATED',
       entityType: 'dairy_settings',
       entityId: '1',
-      summary: `Updated dairy settings (default rate ₹${(updated.defaultRatePaise / 100).toFixed(2)}/L)`,
+      summary: `Updated dairy settings (default rate ₹${(updated.defaultRatePaise / 100).toFixed(2)}/L, manager expenses: ${updated.managerCanRecordExpenses ? 'allowed' : 'restricted'})`,
     });
     return updated;
   }

@@ -51,3 +51,27 @@ jest.mock('expo-updates', () => ({
   fetchUpdateAsync: jest.fn(async () => ({ isNew: false })),
   reloadAsync: jest.fn(async () => undefined),
 }));
+
+jest.mock('expo-file-system/legacy', () => ({
+  cacheDirectory: 'file:///cache/',
+  documentDirectory: 'file:///docs/',
+  writeAsStringAsync: jest.fn(async () => undefined),
+  EncodingType: { UTF8: 'utf8' },
+}));
+
+jest.mock('expo-file-system', () => ({
+  cacheDirectory: 'file:///cache/',
+  documentDirectory: 'file:///docs/',
+  writeAsStringAsync: jest.fn(async () => undefined),
+  EncodingType: { UTF8: 'utf8' },
+  Paths: { cache: 'file:///cache/' },
+  File: jest.fn().mockImplementation((_dir: unknown, name: string) => ({
+    uri: `file:///cache/${name}`,
+    write: jest.fn(),
+  })),
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => undefined),
+}));
