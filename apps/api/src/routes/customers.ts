@@ -6,10 +6,14 @@ import { parseJsonBody, parseQueryParams } from '../middleware/validate';
 import { AuthRepository } from '../repositories/auth-repository';
 import { DairyRepository } from '../repositories/dairy-repository';
 import { DairyService } from '../services/dairy-service';
-import { dateSchema, jsonSuccess } from '../utils/http';
+import { dateSchema, jsonSuccess, monthSchema } from '../utils/http';
 
 const listCustomersQuerySchema = z.object({
   includeInactive: z.enum(['true', 'false']).optional(),
+});
+
+const customerDeliveriesQuerySchema = z.object({
+  month: monthSchema.optional(),
 });
 
 const quantityStepSchema = z
@@ -86,6 +90,16 @@ export async function handleCustomersRoutes(
     }
     const history = await service.getCustomerRateHistory(historyMatch[1]);
     return jsonSuccess({ history }, requestId);
+  }
+
+  const deliveriesMatch = path.match(/^\/api\/customers\/([^/]+)\/deliveries$/);
+  if (deliveriesMatch && deliveriesMatch[1]) {
+    if (request.method !== 'GET') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    const query = parseQueryParams(url, customerDeliveriesQuerySchema);
+    const deliveries = await service.getCustomerDeliveries(deliveriesMatch[1], query.month);
+    return jsonSuccess({ deliveries }, requestId);
   }
 
   const match = path.match(/^\/api\/customers\/([^/]+)$/);

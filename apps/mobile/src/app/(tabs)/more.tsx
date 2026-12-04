@@ -1,0 +1,210 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { DairyCard } from '../../components/ui/DairyCard';
+import { ScreenContainer } from '../../components/ui/ScreenContainer';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useAuth } from '../../context/AuthContext';
+import {
+  DAIRY_COLORS,
+  DAIRY_RADIUS,
+  DAIRY_SPACING,
+  TOUCH_TARGET_MIN_HEIGHT,
+} from '../../theme/tokens';
+
+export default function MoreTabScreen() {
+  const router = useRouter();
+  const { user, signOut } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const isOwner = user?.role === 'owner';
+
+  const handleConfirmSignOut = () => {
+    Alert.alert('Sign Out', 'Sign out of My Dairy on this phone?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: () => {
+          setSigningOut(true);
+          void signOut().finally(() => setSigningOut(false));
+        },
+      },
+    ]);
+  };
+
+  return (
+    <ScreenContainer>
+      <DairyCard style={styles.profileCard}>
+        <View style={styles.profileRow}>
+          <View style={styles.avatarCircle}>
+            <Ionicons name="person" size={24} color={DAIRY_COLORS.white} />
+          </View>
+          <View style={styles.profileText}>
+            <Text style={styles.name}>{user?.fullName ?? 'Staff Member'}</Text>
+            <Text style={styles.username}>@{user?.username ?? ''}</Text>
+          </View>
+          <StatusBadge
+            tone={isOwner ? 'success' : 'neutral'}
+            label={isOwner ? 'OWNER' : 'MANAGER'}
+          />
+        </View>
+      </DairyCard>
+
+      <Text style={styles.sectionTitle}>Operations &amp; Admin</Text>
+      <View style={styles.menuList}>
+        <Pressable onPress={() => router.push('/billing')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="receipt-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>Monthly Billing</Text>
+                <Text style={styles.menuSub}>
+                  {isOwner
+                    ? 'Generate, review & finalize monthly bills'
+                    : 'View customer bills & advance balances'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/reports')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="bar-chart-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>Reports</Text>
+                <Text style={styles.menuSub}>
+                  Daily, Morning/Evening, Missed, Outstanding &amp; Monthly ₹ reports
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+
+        <Pressable onPress={() => router.push('/settings')}>
+          <DairyCard style={styles.menuCard}>
+            <View style={styles.menuRow}>
+              <Ionicons name="settings-outline" size={22} color={DAIRY_COLORS.primary700} />
+              <View style={styles.menuTextCol}>
+                <Text style={styles.menuTitle}>Settings &amp; Security</Text>
+                <Text style={styles.menuSub}>
+                  {isOwner
+                    ? 'Dairy rates, Manager accounts, Active devices & Audit logs'
+                    : 'Dairy info, Active devices & Password change'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
+            </View>
+          </DairyCard>
+        </Pressable>
+      </View>
+
+      <Pressable
+        testID="logout-button"
+        accessibilityRole="button"
+        accessibilityLabel="Sign Out"
+        disabled={signingOut}
+        onPress={handleConfirmSignOut}
+        style={({ pressed }) => [
+          styles.logoutButton,
+          pressed && styles.logoutPressed,
+          signingOut && styles.logoutDisabled,
+        ]}
+      >
+        <Ionicons name="log-out-outline" size={20} color={DAIRY_COLORS.dangerText} />
+        <Text style={styles.logoutText}>
+          {signingOut ? 'Signing Out...' : 'Sign Out'}
+        </Text>
+      </Pressable>
+    </ScreenContainer>
+  );
+}
+
+const styles = StyleSheet.create({
+  profileCard: {
+    marginBottom: DAIRY_SPACING.lg,
+  },
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: DAIRY_SPACING.md,
+  },
+  avatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: DAIRY_COLORS.primary700,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileText: {
+    flex: 1,
+  },
+  name: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: DAIRY_COLORS.text,
+  },
+  username: {
+    fontSize: 13,
+    color: DAIRY_COLORS.textSecondary,
+    marginTop: 2,
+  },
+  sectionTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DAIRY_COLORS.text,
+    marginBottom: DAIRY_SPACING.sm,
+  },
+  menuList: {
+    gap: DAIRY_SPACING.sm,
+    marginBottom: DAIRY_SPACING.xl,
+  },
+  menuCard: {
+    paddingVertical: DAIRY_SPACING.md,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: DAIRY_SPACING.md,
+  },
+  menuTextCol: {
+    flex: 1,
+  },
+  menuTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DAIRY_COLORS.text,
+  },
+  menuSub: {
+    fontSize: 12,
+    color: DAIRY_COLORS.textSecondary,
+    marginTop: 2,
+  },
+  logoutButton: {
+    minHeight: TOUCH_TARGET_MIN_HEIGHT + 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: DAIRY_SPACING.sm,
+    backgroundColor: DAIRY_COLORS.dangerBg,
+    borderColor: DAIRY_COLORS.dangerBorder,
+    borderWidth: 1,
+    borderRadius: DAIRY_RADIUS.md,
+  },
+  logoutPressed: {
+    opacity: 0.8,
+  },
+  logoutDisabled: {
+    opacity: 0.6,
+  },
+  logoutText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: DAIRY_COLORS.dangerText,
+  },
+});

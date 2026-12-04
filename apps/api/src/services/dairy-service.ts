@@ -4,6 +4,7 @@ import {
   calculateAmountPaise,
   DairyRepository,
   type CashPaymentRecord,
+  type CustomerDeliveryHistoryRecord,
   type CustomerRateHistoryRecord,
   type CustomerRecord,
   type DairySettings,
@@ -54,6 +55,17 @@ export class DairyService {
       throw new NotFoundError('Customer not found');
     }
     return this.dairyRepo.getRateHistory(customerId);
+  }
+
+  async getCustomerDeliveries(
+    customerId: string,
+    month?: string
+  ): Promise<CustomerDeliveryHistoryRecord[]> {
+    const customer = await this.dairyRepo.getCustomerById(customerId);
+    if (!customer) {
+      throw new NotFoundError('Customer not found');
+    }
+    return this.dairyRepo.getCustomerDeliveries(customerId, month);
   }
 
   async createCustomer(
@@ -229,6 +241,13 @@ export class DairyService {
 
   async listMonthlyBills(billingMonth: string): Promise<MonthlyBillRecord[]> {
     return this.dairyRepo.listMonthlyBills(billingMonth);
+  }
+
+  async listMonthlyBillsFiltered(filters: {
+    billingMonth?: string;
+    customerId?: string;
+  }): Promise<MonthlyBillRecord[]> {
+    return this.dairyRepo.listMonthlyBillsFiltered(filters);
   }
 
   async generateMonthlyBills(

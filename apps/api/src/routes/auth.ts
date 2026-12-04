@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { AppConfig } from '../config/env';
 import { MethodNotAllowedError, NotFoundError } from '../errors/api-error';
 import {
+  assertNativeMobileClient,
   buildClearedSessionCookie,
   buildSessionCookie,
   getClientIp,
@@ -32,9 +33,17 @@ const setupOwnerSchema = z.object({
   password: passwordSchema,
 });
 
+const mobileSetupOwnerSchema = setupOwnerSchema.extend({
+  deviceLabel: z.string().trim().max(60).optional(),
+});
+
 const loginSchema = z.object({
   username: z.string().trim().min(1, 'Username is required').max(64),
   password: z.string().min(1, 'Password is required').max(128),
+});
+
+const mobileLoginSchema = loginSchema.extend({
+  deviceLabel: z.string().trim().max(60).optional(),
 });
 
 const changePasswordSchema = z.object({
@@ -103,12 +112,67 @@ export async function handleAuthRoutes(
     );
   }
 
+  if (path === '/api/auth/mobile/setup') {
+    if (request.method !== 'POST') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    assertNativeMobileClient(request);
+    const body = await parseJsonBody(request, mobileSetupOwnerSchema);
+    const session = await authService.setupInitialOwner({
+      username: body.username,
+      fullName: body.fullName,
+      password: body.password,
+      clientType: 'mobile',
+      deviceLabel: body.deviceLabel,
+    });
+    return jsonSuccess(
+      {
+        user: session.user,
+        sessionToken: session.sessionToken,
+        csrfToken: session.csrfToken,
+        expiresAt: session.expiresAt,
+        sessionId: session.sessionId,
+      },
+      requestId,
+      201
+    );
+  }
+
+  if (path === '/api/auth/mobile/login') {
+    if (request.method !== 'POST') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    assertNativeMobileClient(request);
+    const body = await parseJsonBody(request, mobileLoginSchema);
+    const session = await authService.login({
+      username: body.username,
+      password: body.password,
+      clientIp: getClientIp(request),
+      clientType: 'mobile',
+      deviceLabel: body.deviceLabel,
+    });
+    return jsonSuccess(
+      {
+        user: session.user,
+        sessionToken: session.sessionToken,
+        csrfToken: session.csrfToken,
+        expiresAt: session.expiresAt,
+        sessionId: session.sessionId,
+      },
+      requestId,
+      200
+    );
+  }
+
   if (path === '/api/auth/me') {
     if (request.method !== 'GET') {
       throw new MethodNotAllowedError(request.method);
     }
     const auth = await requireAuth(request, db, config);
-    return jsonSuccess({ user: auth.user, csrfToken: auth.csrfToken }, requestId);
+    return jsonSuccess(
+      { user: auth.user, csrfToken: auth.csrfToken, expiresAt: auth.expiresAt },
+      requestId
+    );
   }
 
   if (path === '/api/auth/logout') {
@@ -118,12 +182,29 @@ export async function handleAuthRoutes(
     const auth = await requireAuth(request, db, config);
     await verifyMutationSecurity(request, auth, config);
     await authService.logout(auth.sessionId, auth.user.id);
-    return jsonSuccess(
-      { loggedOut: true },
-      requestId,
-      200,
-      { 'Set-Cookie': buildClearedSessionCookie(request) }
-    );
+    const headers: HeadersInit | undefined =
+      auth.authScheme === 'cookie' ? { 'Set-Cookie': buildClearedSessionCookie(request) } : undefined;
+    return jsonSuccess({ loggedOut: true }, requestId, 200, headers);
+  }
+
+  if (path === '/api/auth/sessions') {
+    if (request.method !== 'GET') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    const auth = await requireAuth(request, db, config);
+    const sessions = await authService.listUserSessions(auth.user.id, auth.sessionId);
+    return jsonSuccess({ sessions }, requestId);
+  }
+
+  const revokeMatch = path.match(/^\/api\/auth\/sessions\/([^/]+)\/revoke$/);
+  if (revokeMatch && revokeMatch[1]) {
+    if (request.method !== 'POST') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    const auth = await requireAuth(request, db, config);
+    await verifyMutationSecurity(request, auth, config);
+    await authService.revokeOwnedSession(auth.user.id, revokeMatch[1]);
+    return jsonSuccess({ revoked: true }, requestId);
   }
 
   if (path === '/api/auth/change-password') {

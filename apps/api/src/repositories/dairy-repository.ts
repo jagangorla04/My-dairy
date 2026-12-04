@@ -54,6 +54,18 @@ export interface SessionDeliveryItem {
   updatedAt: string | null;
 }
 
+export interface CustomerDeliveryHistoryRecord {
+  id: string;
+  deliveryDate: string;
+  session: DeliverySession;
+  quantityMl: number;
+  ratePerLiterPaise: number;
+  amountPaise: number;
+  status: DeliveryStatus;
+  notes: string;
+  updatedAt: string;
+}
+
 export interface MonthlyBillRecord {
   id: string;
   customerId: string;
@@ -412,6 +424,49 @@ export class DairyRepository {
     }));
   }
 
+  async getCustomerDeliveries(
+    customerId: string,
+    month?: string
+  ): Promise<CustomerDeliveryHistoryRecord[]> {
+    const sql = month
+      ? `SELECT id, delivery_date, session, quantity_ml, rate_per_liter_paise, amount_paise, status, notes, updated_at
+         FROM deliveries
+         WHERE customer_id = ?1 AND delivery_date LIKE ?2
+         ORDER BY delivery_date DESC, CASE session WHEN 'evening' THEN 0 ELSE 1 END
+         LIMIT 90`
+      : `SELECT id, delivery_date, session, quantity_ml, rate_per_liter_paise, amount_paise, status, notes, updated_at
+         FROM deliveries
+         WHERE customer_id = ?1
+         ORDER BY delivery_date DESC, CASE session WHEN 'evening' THEN 0 ELSE 1 END
+         LIMIT 60`;
+
+    const stmt = this.db.prepare(sql);
+    const bound = month ? stmt.bind(customerId, `${month}-%`) : stmt.bind(customerId);
+    const { results } = await bound.all<{
+      id: string;
+      delivery_date: string;
+      session: DeliverySession;
+      quantity_ml: number;
+      rate_per_liter_paise: number;
+      amount_paise: number;
+      status: DeliveryStatus;
+      notes: string;
+      updated_at: string;
+    }>();
+
+    return results.map((row) => ({
+      id: row.id,
+      deliveryDate: row.delivery_date,
+      session: row.session,
+      quantityMl: row.quantity_ml,
+      ratePerLiterPaise: row.rate_per_liter_paise,
+      amountPaise: row.amount_paise,
+      status: row.status,
+      notes: row.notes,
+      updatedAt: row.updated_at,
+    }));
+  }
+
   async getEffectiveRateForDate(
     customerId: string,
     deliveryDate: string,
@@ -631,32 +686,57 @@ export class DairyRepository {
   }
 
   async listMonthlyBills(billingMonth: string): Promise<MonthlyBillRecord[]> {
-    const { results } = await this.db
-      .prepare(
-        `SELECT
-           b.id,
-           b.customer_id,
-           c.full_name AS customer_name,
-           c.phone AS customer_phone,
-           b.billing_month,
-           b.morning_ml,
-           b.evening_ml,
-           b.total_ml,
-           b.milk_amount_paise,
-           b.previous_due_paise,
-           b.total_due_paise,
-           b.cash_paid_paise,
-           b.balance_due_paise,
-           b.status,
-           b.finalized_at,
-           b.updated_at
-         FROM monthly_bills b
-         INNER JOIN customers c ON c.id = b.customer_id
-         WHERE b.billing_month = ?1
-         ORDER BY c.route_order ASC, c.full_name ASC`
-      )
-      .bind(billingMonth)
-      .all<{
+    return this.listMonthlyBillsFiltered({ billingMonth });
+  }
+
+  async listMonthlyBillsFiltered(filters: {
+    billingMonth?: string;
+    customerId?: string;
+  }): Promise<MonthlyBillRecord[]> {
+    const conditions: string[] = [];
+    const bindings: unknown[] = [];
+
+    if (filters.billingMonth) {
+      bindings.push(filters.billingMonth);
+      conditions.push(`b.billing_month = ?${bindings.length}`);
+    }
+    if (filters.customerId) {
+      bindings.push(filters.customerId);
+      conditions.push(`b.customer_id = ?${bindings.length}`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const orderBy = filters.customerId
+      ? 'ORDER BY b.billing_month DESC, c.route_order ASC'
+      : 'ORDER BY c.route_order ASC, c.full_name ASC';
+
+    const stmt = this.db.prepare(
+      `SELECT
+         b.id,
+         b.customer_id,
+         c.full_name AS customer_name,
+         c.phone AS customer_phone,
+         b.billing_month,
+         b.morning_ml,
+         b.evening_ml,
+         b.total_ml,
+         b.milk_amount_paise,
+         b.previous_due_paise,
+         b.total_due_paise,
+         b.cash_paid_paise,
+         b.balance_due_paise,
+         b.status,
+         b.finalized_at,
+         b.updated_at
+       FROM monthly_bills b
+       INNER JOIN customers c ON c.id = b.customer_id
+       ${whereClause}
+       ${orderBy}
+       LIMIT 200`
+    );
+
+    const bound = bindings.length > 0 ? stmt.bind(...bindings) : stmt;
+    const { results } = await bound.all<{
         id: string;
         customer_id: string;
         customer_name: string;

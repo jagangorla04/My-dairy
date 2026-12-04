@@ -5,11 +5,17 @@ import { AuthService, SESSION_TTL_SECONDS } from '../services/auth-service';
 import { verifyCsrfToken } from '../utils/crypto';
 
 export const SESSION_COOKIE_NAME = 'my_dairy_session';
+export const NATIVE_CLIENT_HEADER = 'X-My-Dairy-Client';
+export const EXPECTED_NATIVE_CLIENT = 'android-native';
+
+export type AuthScheme = 'cookie' | 'bearer';
 
 export interface AuthContext {
   user: PublicUser;
   sessionId: string;
   csrfToken: string;
+  expiresAt: string;
+  authScheme: AuthScheme;
 }
 
 export function parseCookies(request: Request): Record<string, string> {
@@ -93,24 +99,67 @@ export function verifyRequestOriginIfPresent(request: Request, config: AppConfig
   }
 }
 
+export function assertNativeMobileClient(request: Request): void {
+  const clientHeader = request.headers.get(NATIVE_CLIENT_HEADER)?.trim();
+  if (clientHeader !== EXPECTED_NATIVE_CLIENT) {
+    throw new ForbiddenError('Missing or invalid native mobile client header');
+  }
+
+  const origin = request.headers.get('Origin');
+  const secFetchSite = request.headers.get('Sec-Fetch-Site');
+  if (origin || secFetchSite === 'cross-site') {
+    throw new ForbiddenError('Browser origins cannot use native mobile authentication');
+  }
+}
+
 export async function requireAuth(
   request: Request,
   db: D1Database,
   config: AppConfig
 ): Promise<AuthContext> {
+  const authService = new AuthService(new AuthRepository(db), config.csrfSecret);
+  const authHeader = request.headers.get('Authorization');
+
+  if (authHeader !== null) {
+    const trimmed = authHeader.trim();
+    const match = trimmed.match(/^Bearer\s+(\S+)$/i);
+    const bearerToken = match?.[1]?.trim();
+    if (!bearerToken) {
+      throw new UnauthorizedError('Invalid Authorization header');
+    }
+
+    const session = await authService.authenticateToken(bearerToken, 'mobile');
+    if (!session) {
+      throw new UnauthorizedError('Session is invalid or expired');
+    }
+
+    return {
+      user: session.user,
+      sessionId: session.sessionId,
+      csrfToken: session.csrfToken,
+      expiresAt: session.expiresAt,
+      authScheme: 'bearer',
+    };
+  }
+
   const cookies = parseCookies(request);
   const sessionToken = cookies[SESSION_COOKIE_NAME];
   if (!sessionToken) {
     throw new UnauthorizedError('Authentication required');
   }
 
-  const authService = new AuthService(new AuthRepository(db), config.csrfSecret);
-  const session = await authService.authenticateToken(sessionToken);
+  const session = await authService.authenticateToken(sessionToken, 'web');
   if (!session) {
     throw new UnauthorizedError('Session is invalid or expired');
   }
 
-  return session;
+  return {
+    user: session.user,
+    sessionId: session.sessionId,
+    csrfToken: session.csrfToken,
+    expiresAt: session.expiresAt,
+    authScheme: 'cookie',
+  };
 }
 
 export async function verifyMutationSecurity(
@@ -118,7 +167,11 @@ export async function verifyMutationSecurity(
   auth: AuthContext,
   config: AppConfig
 ): Promise<void> {
-  verifyRequestOriginIfPresent(request, config);
+  if (auth.authScheme === 'bearer') {
+    assertNativeMobileClient(request);
+  } else {
+    verifyRequestOriginIfPresent(request, config);
+  }
 
   const csrfHeader = request.headers.get('X-CSRF-Token') ?? '';
   const validCsrf = await verifyCsrfToken(csrfHeader, auth.sessionId, config.csrfSecret);

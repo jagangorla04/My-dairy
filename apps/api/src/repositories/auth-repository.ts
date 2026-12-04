@@ -1,6 +1,7 @@
 import { ConflictError, ForbiddenError } from '../errors/api-error';
 
 export type UserRole = 'owner' | 'manager';
+export type SessionClientType = 'web' | 'mobile';
 
 export interface UserRow {
   id: string;
@@ -26,14 +27,25 @@ export interface PublicUser {
 
 export interface SessionWithUserRow {
   session_id: string;
+  client_type: SessionClientType;
   expires_at: string;
   revoked_at: string | null;
+  last_seen_at: string;
   user_id: string;
   username: string;
   full_name: string;
   role: UserRole;
   is_active: number;
   user_created_at: string;
+}
+
+export interface UserSessionRecord {
+  id: string;
+  clientType: SessionClientType;
+  deviceLabel: string;
+  expiresAt: string;
+  lastSeenAt: string;
+  createdAt: string;
 }
 
 export interface AuditLogRecord {
@@ -231,25 +243,38 @@ export class AuthRepository {
     tokenHash: string;
     userId: string;
     expiresAt: string;
+    clientType?: SessionClientType;
+    deviceLabel?: string;
   }): Promise<void> {
     const now = new Date().toISOString();
     await this.db
       .prepare(
-        `INSERT INTO sessions (id, token_hash, user_id, expires_at, revoked_at, last_seen_at, created_at)
-         VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?5)`
+        `INSERT INTO sessions (id, token_hash, user_id, expires_at, revoked_at, last_seen_at, created_at, client_type, device_label)
+         VALUES (?1, ?2, ?3, ?4, NULL, ?5, ?5, ?6, ?7)`
       )
-      .bind(input.id, input.tokenHash, input.userId, input.expiresAt, now)
+      .bind(
+        input.id,
+        input.tokenHash,
+        input.userId,
+        input.expiresAt,
+        now,
+        input.clientType ?? 'web',
+        input.deviceLabel ?? ''
+      )
       .run();
   }
 
-  async findActiveSessionByTokenHash(tokenHash: string): Promise<SessionWithUserRow | null> {
+  async findActiveSessionByTokenHash(
+    tokenHash: string,
+    requiredClientType?: SessionClientType
+  ): Promise<SessionWithUserRow | null> {
     const now = new Date().toISOString();
-    const row = await this.db
-      .prepare(
-        `SELECT
+    const baseSql = `SELECT
            s.id AS session_id,
+           s.client_type,
            s.expires_at,
            s.revoked_at,
+           s.last_seen_at,
            u.id AS user_id,
            u.username,
            u.full_name,
@@ -261,12 +286,55 @@ export class AuthRepository {
          WHERE s.token_hash = ?1
            AND s.revoked_at IS NULL
            AND s.expires_at > ?2
-           AND u.is_active = 1
-         LIMIT 1`
-      )
-      .bind(tokenHash, now)
-      .first<SessionWithUserRow>();
+           AND u.is_active = 1`;
+
+    const row = requiredClientType
+      ? await this.db
+          .prepare(`${baseSql} AND s.client_type = ?3 LIMIT 1`)
+          .bind(tokenHash, now, requiredClientType)
+          .first<SessionWithUserRow>()
+      : await this.db
+          .prepare(`${baseSql} LIMIT 1`)
+          .bind(tokenHash, now)
+          .first<SessionWithUserRow>();
     return row ?? null;
+  }
+
+  async touchSessionLastSeen(sessionId: string, nowIso: string): Promise<void> {
+    await this.db
+      .prepare('UPDATE sessions SET last_seen_at = ?1 WHERE id = ?2')
+      .bind(nowIso, sessionId)
+      .run();
+  }
+
+  async listActiveSessionsForUser(userId: string): Promise<UserSessionRecord[]> {
+    const now = new Date().toISOString();
+    const { results } = await this.db
+      .prepare(
+        `SELECT id, client_type, device_label, expires_at, last_seen_at, created_at
+         FROM sessions
+         WHERE user_id = ?1 AND revoked_at IS NULL AND expires_at > ?2
+         ORDER BY last_seen_at DESC, created_at DESC
+         LIMIT 25`
+      )
+      .bind(userId, now)
+      .all<{
+        id: string;
+        client_type: SessionClientType;
+        device_label: string;
+        expires_at: string;
+        last_seen_at: string;
+        created_at: string;
+      }>();
+
+    return results.map((row) => ({
+      id: row.id,
+      clientType: row.client_type,
+      deviceLabel: row.device_label,
+      expiresAt: row.expires_at,
+      lastSeenAt: row.last_seen_at,
+      createdAt: row.created_at,
+    }));
   }
 
   async revokeSession(sessionId: string): Promise<void> {
@@ -275,6 +343,17 @@ export class AuthRepository {
       .prepare('UPDATE sessions SET revoked_at = ?1 WHERE id = ?2 AND revoked_at IS NULL')
       .bind(now, sessionId)
       .run();
+  }
+
+  async revokeOwnedSession(sessionId: string, userId: string): Promise<boolean> {
+    const now = new Date().toISOString();
+    const res = await this.db
+      .prepare(
+        'UPDATE sessions SET revoked_at = ?1 WHERE id = ?2 AND user_id = ?3 AND revoked_at IS NULL'
+      )
+      .bind(now, sessionId, userId)
+      .run();
+    return (res.meta?.changes ?? 0) > 0;
   }
 
   async revokeAllSessionsForUser(userId: string, exceptSessionId?: string): Promise<void> {

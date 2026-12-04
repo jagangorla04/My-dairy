@@ -11,6 +11,7 @@ import { jsonSuccess, monthSchema } from '../utils/http';
 
 const billingQuerySchema = z.object({
   month: monthSchema.optional(),
+  customerId: z.string().trim().min(1).optional(),
 });
 
 const generateBillingSchema = z.object({
@@ -33,6 +34,13 @@ export async function handleBillingRoutes(
       throw new MethodNotAllowedError(request.method);
     }
     const query = parseQueryParams(url, billingQuerySchema);
+    if (query.customerId) {
+      const bills = await service.listMonthlyBillsFiltered({
+        billingMonth: query.month,
+        customerId: query.customerId,
+      });
+      return jsonSuccess({ month: query.month ?? null, bills }, requestId);
+    }
     const month = query.month ?? getKolkataMonthString();
     const bills = await service.listMonthlyBills(month);
     return jsonSuccess({ month, bills }, requestId);

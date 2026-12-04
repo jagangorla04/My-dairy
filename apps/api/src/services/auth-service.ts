@@ -5,7 +5,14 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../errors/api-error';
-import { AuthRepository, type AuditLogRecord, type PublicUser, type UserRole } from '../repositories/auth-repository';
+import {
+  AuthRepository,
+  type AuditLogRecord,
+  type PublicUser,
+  type SessionClientType,
+  type UserRole,
+  type UserSessionRecord,
+} from '../repositories/auth-repository';
 import {
   createCsrfToken,
   generateSessionToken,
@@ -16,6 +23,7 @@ import {
 } from '../utils/crypto';
 
 export const SESSION_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+const LAST_SEEN_TOUCH_INTERVAL_MS = 15 * 60 * 1000;
 const MAX_LOGIN_ATTEMPTS = 5;
 const MAX_USERNAME_LOGIN_ATTEMPTS = 10;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
@@ -27,6 +35,8 @@ export interface AuthSessionResult {
   sessionId: string;
   sessionToken: string;
   csrfToken: string;
+  expiresAt: string;
+  clientType: SessionClientType;
 }
 
 export class AuthService {
@@ -44,6 +54,8 @@ export class AuthService {
     username: string;
     fullName: string;
     password: string;
+    clientType?: SessionClientType;
+    deviceLabel?: string;
   }): Promise<AuthSessionResult> {
     const existingCount = await this.authRepo.countUsers();
     if (existingCount > 0) {
@@ -72,13 +84,18 @@ export class AuthService {
       summary: `Initial Owner account created (${user.username})`,
     });
 
-    return this.createAuthenticatedSession(user);
+    return this.createAuthenticatedSession(user, {
+      clientType: input.clientType,
+      deviceLabel: input.deviceLabel,
+    });
   }
 
   async login(input: {
     username: string;
     password: string;
     clientIp: string;
+    clientType?: SessionClientType;
+    deviceLabel?: string;
   }): Promise<AuthSessionResult> {
     const normalizedUsername = input.username.trim().toLowerCase();
     const ipKey = `ip:${input.clientIp}`;
@@ -153,36 +170,56 @@ export class AuthService {
       createdAt: userRow.created_at,
     };
 
+    const clientType = input.clientType ?? 'web';
     await this.authRepo.writeAuditLog({
       actorUserId: publicUser.id,
       action: 'LOGIN',
       entityType: 'session',
       entityId: publicUser.id,
-      summary: `User ${publicUser.username} (${publicUser.role}) signed in`,
+      summary: `User ${publicUser.username} (${publicUser.role}) signed in via ${clientType}`,
     });
 
-    return this.createAuthenticatedSession(publicUser);
+    return this.createAuthenticatedSession(publicUser, {
+      clientType,
+      deviceLabel: input.deviceLabel,
+    });
   }
 
-  async authenticateToken(sessionToken: string): Promise<{
+  async authenticateToken(
+    sessionToken: string,
+    expectedClientType: SessionClientType = 'web'
+  ): Promise<{
     user: PublicUser;
     sessionId: string;
     csrfToken: string;
+    expiresAt: string;
+    clientType: SessionClientType;
   } | null> {
     if (!sessionToken) {
       return null;
     }
 
     const tokenHash = await sha256Base64Url(sessionToken);
-    const sessionRow = await this.authRepo.findActiveSessionByTokenHash(tokenHash);
+    const sessionRow = await this.authRepo.findActiveSessionByTokenHash(
+      tokenHash,
+      expectedClientType
+    );
     if (!sessionRow) {
       return null;
+    }
+
+    const lastSeenMs = Date.parse(sessionRow.last_seen_at);
+    const nowMs = Date.now();
+    if (!Number.isFinite(lastSeenMs) || nowMs - lastSeenMs > LAST_SEEN_TOUCH_INTERVAL_MS) {
+      await this.authRepo.touchSessionLastSeen(sessionRow.session_id, new Date(nowMs).toISOString());
     }
 
     const csrfToken = await createCsrfToken(sessionRow.session_id, this.csrfSecret);
     return {
       sessionId: sessionRow.session_id,
       csrfToken,
+      expiresAt: sessionRow.expires_at,
+      clientType: sessionRow.client_type,
       user: {
         id: sessionRow.user_id,
         username: sessionRow.username,
@@ -192,6 +229,31 @@ export class AuthService {
         createdAt: sessionRow.user_created_at,
       },
     };
+  }
+
+  async listUserSessions(
+    userId: string,
+    currentSessionId: string
+  ): Promise<Array<UserSessionRecord & { isCurrent: boolean }>> {
+    const rows = await this.authRepo.listActiveSessionsForUser(userId);
+    return rows.map((row) => ({
+      ...row,
+      isCurrent: row.id === currentSessionId,
+    }));
+  }
+
+  async revokeOwnedSession(userId: string, targetSessionId: string): Promise<void> {
+    const revoked = await this.authRepo.revokeOwnedSession(targetSessionId, userId);
+    if (!revoked) {
+      throw new NotFoundError('Active session not found');
+    }
+    await this.authRepo.writeAuditLog({
+      actorUserId: userId,
+      action: 'SESSION_REVOKED',
+      entityType: 'session',
+      entityId: targetSessionId,
+      summary: 'Revoked active device session',
+    });
   }
 
   async logout(sessionId: string, userId: string): Promise<void> {
@@ -333,21 +395,28 @@ export class AuthService {
     };
   }
 
-  private async createAuthenticatedSession(user: PublicUser): Promise<AuthSessionResult> {
+  private async createAuthenticatedSession(
+    user: PublicUser,
+    options?: { clientType?: SessionClientType; deviceLabel?: string }
+  ): Promise<AuthSessionResult> {
     const sessionToken = generateSessionToken();
     const tokenHash = await sha256Base64Url(sessionToken);
     const sessionId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + SESSION_TTL_SECONDS * 1000).toISOString();
+    const clientType = options?.clientType ?? 'web';
+    const deviceLabel = (options?.deviceLabel ?? '').trim().slice(0, 60);
 
     await this.authRepo.createSession({
       id: sessionId,
       tokenHash,
       userId: user.id,
       expiresAt,
+      clientType,
+      deviceLabel,
     });
 
     const csrfToken = await createCsrfToken(sessionId, this.csrfSecret);
-    return { user, sessionId, sessionToken, csrfToken };
+    return { user, sessionId, sessionToken, csrfToken, expiresAt, clientType };
   }
 
   private async assertNotRateLimited(rateKey: string): Promise<void> {
