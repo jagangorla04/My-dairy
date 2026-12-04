@@ -7,6 +7,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   finalizeMonthlyBill,
@@ -37,6 +38,7 @@ function BillStatusBadge({ status }: { status: MonthlyBillRecord['status'] }) {
 
 export function MonthlyBillingPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const isOwner = user?.role === 'owner';
   const isOnline = useNetworkStatus();
   const queryClient = useQueryClient();
@@ -94,7 +96,7 @@ export function MonthlyBillingPage() {
   return (
     <section className="space-y-4 sm:space-y-5">
       <PageHeader
-        title="Monthly Billing"
+        title={t.monthlyBillingTitle}
         subtitle="Customer-wise monthly ₹ bills, carried-forward balances, and finalization."
         badge={<StatusBadge tone="neutral" label={month} />}
         actions={
@@ -119,7 +121,7 @@ export function MonthlyBillingPage() {
               >
                 <Calculator className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  {generateMutation.isPending ? 'Calculating...' : 'Generate / Refresh Bills'}
+                  {generateMutation.isPending ? 'Calculating...' : t.generateBills}
                 </span>
               </button>
             ) : null}

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   fetchHealthStatus,
   getDeliveries,
@@ -43,6 +44,7 @@ export interface DashboardNavigation {
 
 export function DashboardScreenView({ navigation }: { navigation: DashboardNavigation }) {
   const { user } = useAuth();
+  const { language, t, toggleLanguage } = useLanguage();
   const { isOnline } = useNetworkStatus();
   const today = getKolkataToday();
   const currentMonth = getKolkataCurrentMonth();
@@ -108,12 +110,29 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
     .filter((p) => p.paymentDate === summaryDate)
     .reduce((sum, p) => sum + p.amountPaise, 0);
 
-  const pendingMorning = (morningQuery.data?.items ?? []).filter(
-    (item) => item.deliveryId === null && item.defaultQuantityMl > 0
-  ).length;
-  const pendingEvening = (eveningQuery.data?.items ?? []).filter(
-    (item) => item.deliveryId === null && item.defaultQuantityMl > 0
-  ).length;
+  const morningDeliveredCount =
+    summary?.todayMorning.deliveredCount ??
+    (morningQuery.data?.items ?? []).filter((i) => i.status === 'delivered').length;
+  const morningSkippedCount =
+    summary?.todayMorning.skippedCount ??
+    (morningQuery.data?.items ?? []).filter((i) => i.status === 'skipped').length;
+  const pendingMorning =
+    summary?.todayMorning.pendingCount ??
+    (morningQuery.data?.items ?? []).filter(
+      (item) => item.deliveryId === null && item.defaultQuantityMl > 0
+    ).length;
+
+  const eveningDeliveredCount =
+    summary?.todayEvening.deliveredCount ??
+    (eveningQuery.data?.items ?? []).filter((i) => i.status === 'delivered').length;
+  const eveningSkippedCount =
+    summary?.todayEvening.skippedCount ??
+    (eveningQuery.data?.items ?? []).filter((i) => i.status === 'skipped').length;
+  const pendingEvening =
+    summary?.todayEvening.pendingCount ??
+    (eveningQuery.data?.items ?? []).filter(
+      (item) => item.deliveryId === null && item.defaultQuantityMl > 0
+    ).length;
   const totalPendingDeliveries = pendingMorning + pendingEvening;
 
   return (
@@ -133,6 +152,15 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
             <Text style={styles.dateText}>{formatIndianDate(summaryDate)} · {currentMonth}</Text>
           </View>
           <View style={styles.heroBadges}>
+            <Pressable
+              testID="dashboard-language-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={`Switch language to ${t.switchLanguageTo}`}
+              onPress={toggleLanguage}
+              style={styles.langTogglePill}
+            >
+              <Text style={styles.langToggleText}>{language === 'en' ? 'తెలుగు' : 'EN'}</Text>
+            </Pressable>
             <StatusBadge
               tone={user?.role === 'owner' ? 'success' : 'neutral'}
               label={user?.role === 'owner' ? 'OWNER' : 'MANAGER'}
@@ -203,58 +231,58 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
           <Text style={styles.sectionTitle}>Today&apos;s Operations</Text>
           <View style={styles.grid}>
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Today&apos;s Total Milk</Text>
+              <Text style={styles.kpiLabel}>{t.todaysMilk}</Text>
               <Text testID="kpi-today-total-milk" style={styles.kpiValue}>
                 {formatMlToLiters(todayTotalMl)}
               </Text>
               <Text style={styles.kpiSub}>
-                AM {formatMlToLiters(todayMorningMl)} · PM {formatMlToLiters(todayEveningMl)}
+                {t.morning}: {formatMlToLiters(todayMorningMl)} · {t.evening}: {formatMlToLiters(todayEveningMl)}
               </Text>
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Today&apos;s Sales</Text>
+              <Text style={styles.kpiLabel}>{t.todaysSales}</Text>
               <Text testID="kpi-today-sales" style={styles.kpiValue}>
                 {formatPaiseToInr(todaySalesPaise)}
               </Text>
-              <Text style={styles.kpiSub}>Morning + Evening billed</Text>
+              <Text style={styles.kpiSub}>{t.morning} + {t.evening}</Text>
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Morning Milk</Text>
+              <Text style={styles.kpiLabel}>{t.morningMilk}</Text>
               <Text testID="kpi-morning-liters" style={styles.kpiValue}>
                 {formatMlToLiters(todayMorningMl)}
               </Text>
               <Text style={styles.kpiSub}>
-                {formatPaiseToInr(summary.todayMorning.amountPaise)}
+                {formatPaiseToInr(summary.todayMorning.amountPaise)} · {morningDeliveredCount}D/{morningSkippedCount}S/{pendingMorning}P
               </Text>
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Evening Milk</Text>
+              <Text style={styles.kpiLabel}>{t.eveningMilk}</Text>
               <Text testID="kpi-evening-liters" style={styles.kpiValue}>
                 {formatMlToLiters(todayEveningMl)}
               </Text>
               <Text style={styles.kpiSub}>
-                {formatPaiseToInr(summary.todayEvening.amountPaise)}
+                {formatPaiseToInr(summary.todayEvening.amountPaise)} · {eveningDeliveredCount}D/{eveningSkippedCount}S/{pendingEvening}P
               </Text>
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Cash Collected Today</Text>
+              <Text style={styles.kpiLabel}>{t.todaysCash}</Text>
               <Text testID="kpi-today-cash" style={styles.kpiValue}>
                 {formatPaiseToInr(todayCashPaise)}
               </Text>
-              <Text style={styles.kpiSub}>Recorded today</Text>
+              <Text style={styles.kpiSub}>{t.monthlyCollections}</Text>
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Pending Deliveries</Text>
+              <Text style={styles.kpiLabel}>{t.pendingDeliveries}</Text>
               <Text testID="kpi-pending-count" style={styles.kpiValue}>
                 {totalPendingDeliveries}
               </Text>
               <Text style={styles.kpiSub}>
-                AM {pendingMorning} · PM {pendingEvening} · {summary.activeCustomers} active
+                {t.morning}: {pendingMorning} · {t.evening}: {pendingEvening} · {summary.activeCustomers} {t.activeCustomers}
               </Text>
             </DairyCard>
           </View>
@@ -262,7 +290,7 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
           <Text style={styles.sectionTitle}>Monthly Overview ({summary.month})</Text>
           <View style={styles.grid}>
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Monthly Collections</Text>
+              <Text style={styles.kpiLabel}>{t.monthlyCollections}</Text>
               <Text testID="kpi-monthly-collections" style={styles.kpiValue}>
                 {formatPaiseToInr(summary.monthly.cashCollectedPaise)}
               </Text>
@@ -272,17 +300,17 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
             </DairyCard>
 
             <DairyCard style={styles.kpiCard}>
-              <Text style={styles.kpiLabel}>Monthly Outstanding</Text>
+              <Text style={styles.kpiLabel}>{t.monthlyOutstanding}</Text>
               <Text testID="kpi-monthly-outstanding" style={styles.kpiValue}>
                 {formatPaiseToInr(summary.monthly.outstandingBalancePaise)}
               </Text>
-              <Text style={styles.kpiSub}>{summary.activeCustomers} active customers</Text>
+              <Text style={styles.kpiSub}>{summary.activeCustomers} {t.activeCustomers}</Text>
             </DairyCard>
           </View>
         </>
       ) : null}
 
-      <Text style={styles.sectionTitle}>Quick Actions</Text>
+      <Text style={styles.sectionTitle}>{t.quickActions}</Text>
       <View style={styles.actionsList}>
         <Pressable
           testID="qa-morning-delivery"
@@ -291,8 +319,8 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
         >
           <Ionicons name="sunny-outline" size={22} color={DAIRY_COLORS.primary700} />
           <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle}>Record Morning Delivery</Text>
-            <Text style={styles.actionSub}>250 ml steppers &amp; pending routes</Text>
+            <Text style={styles.actionTitle}>{t.recordMorning}</Text>
+            <Text style={styles.actionSub}>250 ml · {t.selectAll}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
         </Pressable>
@@ -304,8 +332,8 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
         >
           <Ionicons name="moon-outline" size={22} color={DAIRY_COLORS.primary700} />
           <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle}>Record Evening Delivery</Text>
-            <Text style={styles.actionSub}>Evening customer drop-offs</Text>
+            <Text style={styles.actionTitle}>{t.recordEvening}</Text>
+            <Text style={styles.actionSub}>250 ml · {t.selectAll}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
         </Pressable>
@@ -317,8 +345,8 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
         >
           <Ionicons name="people-outline" size={22} color={DAIRY_COLORS.primary700} />
           <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle}>View Customers</Text>
-            <Text style={styles.actionSub}>Rates, defaults &amp; history</Text>
+            <Text style={styles.actionTitle}>{t.viewCustomers}</Text>
+            <Text style={styles.actionSub}>{t.activeCustomers}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
         </Pressable>
@@ -330,8 +358,8 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
         >
           <Ionicons name="cash-outline" size={22} color={DAIRY_COLORS.primary700} />
           <View style={styles.actionTextCol}>
-            <Text style={styles.actionTitle}>Collect Cash</Text>
-            <Text style={styles.actionSub}>Record ₹ payment &amp; advances</Text>
+            <Text style={styles.actionTitle}>{t.collectCash}</Text>
+            <Text style={styles.actionSub}>₹ {t.recordCashPayment}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={DAIRY_COLORS.textMuted} />
         </Pressable>
@@ -359,6 +387,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: DAIRY_SPACING.sm,
+  },
+  langTogglePill: {
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: DAIRY_RADIUS.pill,
+    backgroundColor: DAIRY_COLORS.white,
+    borderWidth: 1,
+    borderColor: DAIRY_COLORS.primary200,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langToggleText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: DAIRY_COLORS.primary800,
   },
   refreshBtn: {
     minWidth: 40,

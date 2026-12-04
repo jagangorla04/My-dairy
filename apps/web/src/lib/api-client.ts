@@ -136,8 +136,22 @@ export interface SummaryReportData {
   date: string;
   month: string;
   activeCustomers: number;
-  todayMorning: { litersMl: number; amountPaise: number; recordedCount: number };
-  todayEvening: { litersMl: number; amountPaise: number; recordedCount: number };
+  todayMorning: {
+    litersMl: number;
+    amountPaise: number;
+    recordedCount: number;
+    deliveredCount?: number;
+    skippedCount?: number;
+    pendingCount?: number;
+  };
+  todayEvening: {
+    litersMl: number;
+    amountPaise: number;
+    recordedCount: number;
+    deliveredCount?: number;
+    skippedCount?: number;
+    pendingCount?: number;
+  };
   monthly: {
     totalMl: number;
     milkAmountPaise: number;
@@ -426,6 +440,35 @@ export function recordDelivery(input: {
   notes: string;
 }): Promise<{ id: string; amountPaise: number }> {
   return apiRequest<{ id: string; amountPaise: number }>('/api/deliveries', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export interface BulkDeliveryItemInput {
+  customer_id: string;
+  quantity_ml: number;
+  status: 'pending' | 'delivered' | 'skipped';
+  notes?: string;
+}
+
+export interface BulkDeliveryResult {
+  date: string;
+  session: DeliverySession;
+  totalCount: number;
+  deliveredCount: number;
+  skippedCount: number;
+  pendingCount: number;
+  totalDeliveredMl: number;
+  totalAmountPaise: number;
+}
+
+export function bulkSaveDeliveries(input: {
+  date: string;
+  session: DeliverySession;
+  deliveries: BulkDeliveryItemInput[];
+}): Promise<BulkDeliveryResult> {
+  return apiRequest<BulkDeliveryResult>('/api/deliveries/bulk', {
     method: 'POST',
     body: JSON.stringify(input),
   });

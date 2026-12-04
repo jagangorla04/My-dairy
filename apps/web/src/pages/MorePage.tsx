@@ -13,28 +13,30 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { PageHeader } from '../components/ui/PageHeader';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export function MorePage() {
   const { user, logout } = useAuth();
+  const { language, t } = useLanguage();
   const isOwner = user?.role === 'owner';
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   const items = [
     {
-      title: 'Monthly Billing',
-      description: 'Monthly ₹ bills, carried balances, and finalization',
+      title: t.navBilling,
+      description: t.monthlyBillingTitle,
       to: '/billing',
       icon: ReceiptText,
     },
     {
-      title: 'Reports & Export',
-      description: 'Daily liters, missed deliveries, and CSV export',
+      title: t.navReports,
+      description: t.reportsTitle,
       to: '/reports',
       icon: BarChart3,
     },
     {
-      title: 'Dairy Settings & Password',
-      description: 'Default milk rate, bill footer, and password',
+      title: language === 'te' ? t.navSettings : 'Dairy Settings & Password',
+      description: t.settingsTitle,
       to: '/settings',
       icon: Settings,
     },
@@ -59,8 +61,8 @@ export function MorePage() {
   return (
     <section className="space-y-4 sm:space-y-5">
       <PageHeader
-        title="More"
-        subtitle="Billing, reports, security settings, and account options."
+        title={t.navMore}
+        subtitle={t.settingsTitle}
         badge={
           user ? (
             <StatusBadge compact tone="success" label={`${user.fullName} · ${user.role}`} />

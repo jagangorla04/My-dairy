@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { ApiClientError } from '../../lib/api-client';
 import { useNetworkStatus } from '../../lib/network';
 import {
@@ -36,6 +37,7 @@ export type LoginFormValues = z.infer<typeof loginFormSchema>;
 
 export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
   const { signIn, sessionExpiredNotice, clearSessionNotice } = useAuth();
+  const { language, t, toggleLanguage } = useLanguage();
   const { isOnline } = useNetworkStatus();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<{
@@ -99,16 +101,29 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
         >
+          <View style={styles.langRow}>
+            <Pressable
+              testID="login-language-toggle"
+              accessibilityRole="button"
+              accessibilityLabel={`Switch language to ${t.switchLanguageTo}`}
+              onPress={toggleLanguage}
+              style={styles.langToggleBtn}
+            >
+              <Ionicons name="language-outline" size={16} color={DAIRY_COLORS.primary800} />
+              <Text style={styles.langToggleText}>
+                {language === 'en' ? 'తెలుగు / Telugu' : 'English / ఇంగ్లీష్'}
+              </Text>
+            </Pressable>
+          </View>
+
           <View style={styles.brandHeader}>
             <Image
               source={require('../../../assets/images/icon.png')}
               style={styles.logoImage}
               accessibilityLabel="Mana Dairy logo"
             />
-            <Text style={styles.brandTitle}>My Dairy</Text>
-            <Text style={styles.brandSubtitle}>
-              Daily Milk Deliveries, Billing &amp; Cash Collection
-            </Text>
+            <Text style={styles.brandTitle}>{t.appTitle}</Text>
+            <Text style={styles.brandSubtitle}>{t.dashboardSubtitle}</Text>
             <View style={styles.statusRow}>
               <StatusBadge
                 tone={isOnline ? 'success' : 'warning'}
@@ -118,10 +133,8 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Staff Sign In</Text>
-            <Text style={styles.cardSubtitle}>
-              Sign in with your Owner or Manager credentials.
-            </Text>
+            <Text style={styles.cardTitle}>{t.signInTitle}</Text>
+            <Text style={styles.cardSubtitle}>{t.signInSubtitle}</Text>
 
             {sessionExpiredNotice ? (
               <View style={[styles.alertBox, styles.warningBox]} accessibilityRole="alert">
@@ -156,7 +169,7 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
             ) : null}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Username</Text>
+              <Text style={styles.label}>{t.usernameLabel}</Text>
               <Controller
                 control={control}
                 name="username"
@@ -183,7 +196,7 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Password</Text>
+              <Text style={styles.label}>{t.passwordLabel}</Text>
               <View style={[styles.passwordWrapper, errors.password ? styles.inputError : null]}>
                 <Controller
                   control={control}
@@ -245,11 +258,11 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
               {isSubmitting ? (
                 <View style={styles.loadingRow}>
                   <ActivityIndicator color={DAIRY_COLORS.white} size="small" />
-                  <Text style={styles.submitText}>Signing in...</Text>
+                  <Text style={styles.submitText}>{t.signingIn}</Text>
                 </View>
               ) : (
                 <Text style={styles.submitText}>
-                  {isOnline ? 'Sign In' : 'Connect to Internet to Sign In'}
+                  {isOnline ? t.signInButton : 'Connect to Internet to Sign In'}
                 </Text>
               )}
             </Pressable>
@@ -277,6 +290,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: DAIRY_SPACING.lg,
     paddingVertical: DAIRY_SPACING.xxl,
+  },
+  langRow: {
+    alignItems: 'flex-end',
+    marginBottom: DAIRY_SPACING.md,
+  },
+  langToggleBtn: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: DAIRY_RADIUS.pill,
+    borderWidth: 1,
+    borderColor: DAIRY_COLORS.primary200,
+    backgroundColor: DAIRY_COLORS.white,
+  },
+  langToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: DAIRY_COLORS.primary800,
   },
   brandHeader: {
     alignItems: 'center',

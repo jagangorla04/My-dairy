@@ -40,6 +40,76 @@ const bulkDefaultSchema = z.object({
   session: z.enum(['morning', 'evening']),
 });
 
+const bulkDeliveryItemSchema = z
+  .object({
+    customerId: z.string().trim().min(1).optional(),
+    customer_id: z.union([z.string(), z.number()]).optional(),
+    quantityMl: z.number().int().min(0).max(100_000).optional(),
+    quantity_ml: z.number().int().min(0).max(100_000).optional(),
+    status: z.enum(['pending', 'delivered', 'skipped']),
+    notes: z.string().trim().max(250).default(''),
+  })
+  .transform((val, ctx) => {
+    const rawId = val.customerId ?? (val.customer_id !== undefined ? String(val.customer_id).trim() : '');
+    const rawQty = val.quantityMl ?? val.quantity_ml ?? 0;
+
+    if (!rawId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'customer_id is required',
+        path: ['customer_id'],
+      });
+      return z.NEVER;
+    }
+    if (rawQty % 250 !== 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Quantity must be in 250 ml increments',
+        path: ['quantity_ml'],
+      });
+      return z.NEVER;
+    }
+    if (val.status === 'delivered' && rawQty < 250) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Delivered quantity must be at least 250 ml',
+        path: ['quantity_ml'],
+      });
+      return z.NEVER;
+    }
+
+    return {
+      customerId: rawId,
+      quantityMl: val.status === 'delivered' ? rawQty : 0,
+      status: val.status,
+      notes: val.notes,
+    };
+  });
+
+const bulkSaveDeliveriesSchema = z
+  .object({
+    date: dateSchema.optional(),
+    deliveryDate: dateSchema.optional(),
+    session: z.enum(['morning', 'evening']),
+    deliveries: z.array(bulkDeliveryItemSchema).min(1).max(500),
+  })
+  .transform((val, ctx) => {
+    const resolvedDate = val.date ?? val.deliveryDate;
+    if (!resolvedDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'date is required (YYYY-MM-DD)',
+        path: ['date'],
+      });
+      return z.NEVER;
+    }
+    return {
+      deliveryDate: resolvedDate,
+      session: val.session,
+      deliveries: val.deliveries,
+    };
+  });
+
 export async function handleDeliveriesRoutes(
   request: Request,
   url: URL,
@@ -80,6 +150,16 @@ export async function handleDeliveriesRoutes(
       body.deliveryDate,
       body.session
     );
+    return jsonSuccess(result, requestId);
+  }
+
+  if (path === '/api/deliveries/bulk') {
+    if (request.method !== 'POST') {
+      throw new MethodNotAllowedError(request.method);
+    }
+    await verifyMutationSecurity(request, auth, config);
+    const body = await parseJsonBody(request, bulkSaveDeliveriesSchema);
+    const result = await service.bulkSaveDeliveries(auth.user.id, body);
     return jsonSuccess(result, requestId);
   }
 

@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import { MOBILE_TABS, NAV_ITEMS, type NavItem } from '../../config/navigation';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -7,6 +8,31 @@ interface MobileNavProps {
 }
 
 export function MobileDrawer({ isOpen, onClose }: MobileNavProps) {
+  const { t } = useLanguage();
+
+  const navLabelFor = (to: string, fallback: string) => {
+    switch (to) {
+      case '/':
+        return t.navHome;
+      case '/delivery/morning':
+        return t.navMorning;
+      case '/delivery/evening':
+        return t.navEvening;
+      case '/customers':
+        return t.navCustomers;
+      case '/billing':
+        return t.navBilling;
+      case '/payments':
+        return t.navPayments;
+      case '/reports':
+        return t.navReports;
+      case '/settings':
+        return t.navSettings;
+      default:
+        return fallback;
+    }
+  };
+
   if (!isOpen) {
     return null;
   }
@@ -21,7 +47,7 @@ export function MobileDrawer({ isOpen, onClose }: MobileNavProps) {
       <div className="fixed inset-0 bg-slate-900/40" onClick={onClose} aria-hidden="true" />
       <nav className="relative z-10 flex h-full w-76 max-w-[85vw] flex-col bg-white p-4 pt-safe pb-safe shadow-xl">
         <p className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          My Dairy Menu
+          {t.appTitle}
         </p>
         <div className="mt-2 flex-1 space-y-1.5 overflow-y-auto">
           {NAV_ITEMS.map((item) => {
@@ -41,7 +67,7 @@ export function MobileDrawer({ isOpen, onClose }: MobileNavProps) {
                 }
               >
                 <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span>{item.label}</span>
+                <span>{navLabelFor(item.to, item.label)}</span>
               </NavLink>
             );
           })}
@@ -63,6 +89,24 @@ function isTabActive(pathname: string, item: NavItem): boolean {
 
 export function MobileBottomBar() {
   const { pathname } = useLocation();
+  const { t } = useLanguage();
+
+  const mobileLabelFor = (to: string, fallback: string) => {
+    switch (to) {
+      case '/':
+        return t.navHome;
+      case '/deliveries':
+        return t.navDelivery;
+      case '/customers':
+        return t.navCustomers;
+      case '/payments':
+        return t.navPayments;
+      case '/more':
+        return t.navMore;
+      default:
+        return fallback;
+    }
+  };
 
   return (
     <nav
@@ -85,7 +129,7 @@ export function MobileBottomBar() {
               }`}
             >
               <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="whitespace-nowrap">{item.shortLabel}</span>
+              <span className="whitespace-nowrap">{mobileLabelFor(item.to, item.shortLabel)}</span>
             </NavLink>
           );
         })}

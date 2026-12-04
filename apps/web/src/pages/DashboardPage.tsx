@@ -15,6 +15,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { APP_CONFIG } from '../config/app-config';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   fetchHealthStatus,
@@ -30,30 +31,31 @@ import {
   getKolkataToday,
 } from '../lib/format';
 
-const QUICK_ACTIONS = [
-  {
-    title: 'Record Delivery',
-    description: 'Morning & Evening routes',
-    to: '/delivery/morning',
-    icon: Milk,
-  },
-  {
-    title: 'Customers',
-    description: 'Households & rates',
-    to: '/customers',
-    icon: Users,
-  },
-  {
-    title: 'Collect Payment',
-    description: 'Record cash in ₹',
-    to: '/payments',
-    icon: IndianRupee,
-  },
-];
-
 export function DashboardPage() {
+  const { t } = useLanguage();
   const today = getKolkataToday();
   const currentMonth = getKolkataCurrentMonth();
+
+  const quickActions = [
+    {
+      title: t.recordMorningDelivery,
+      description: `${t.morning} & ${t.evening}`,
+      to: '/delivery/morning',
+      icon: Milk,
+    },
+    {
+      title: t.viewCustomers,
+      description: t.activeCustomers,
+      to: '/customers',
+      icon: Users,
+    },
+    {
+      title: t.collectCash,
+      description: `${APP_CONFIG.currencySymbol} ${t.cashPaymentsTitle}`,
+      to: '/payments',
+      icon: IndianRupee,
+    },
+  ];
 
   const healthQuery = useQuery({
     queryKey: ['system-health'],
@@ -92,12 +94,29 @@ export function DashboardPage() {
     .filter((p) => p.paymentDate === (summary?.date ?? today))
     .reduce((sum, p) => sum + p.amountPaise, 0);
 
-  const pendingMorning = (morningQuery.data?.items ?? []).filter(
-    (item) => item.deliveryId === null && item.defaultQuantityMl > 0
-  ).length;
-  const pendingEvening = (eveningQuery.data?.items ?? []).filter(
-    (item) => item.deliveryId === null && item.defaultQuantityMl > 0
-  ).length;
+  const morningDeliveredCount =
+    summary?.todayMorning.deliveredCount ??
+    (morningQuery.data?.items ?? []).filter((i) => i.status === 'delivered').length;
+  const morningSkippedCount =
+    summary?.todayMorning.skippedCount ??
+    (morningQuery.data?.items ?? []).filter((i) => i.status === 'skipped').length;
+  const pendingMorning =
+    summary?.todayMorning.pendingCount ??
+    (morningQuery.data?.items ?? []).filter(
+      (item) => item.deliveryId === null && item.defaultQuantityMl > 0
+    ).length;
+
+  const eveningDeliveredCount =
+    summary?.todayEvening.deliveredCount ??
+    (eveningQuery.data?.items ?? []).filter((i) => i.status === 'delivered').length;
+  const eveningSkippedCount =
+    summary?.todayEvening.skippedCount ??
+    (eveningQuery.data?.items ?? []).filter((i) => i.status === 'skipped').length;
+  const pendingEvening =
+    summary?.todayEvening.pendingCount ??
+    (eveningQuery.data?.items ?? []).filter(
+      (item) => item.deliveryId === null && item.defaultQuantityMl > 0
+    ).length;
   const totalPendingDeliveries = pendingMorning + pendingEvening;
 
   const isRefreshing =
@@ -110,8 +129,8 @@ export function DashboardPage() {
   return (
     <section className="space-y-5">
       <PageHeader
-        title="My Dairy Dashboard"
-        subtitle={`Today (${formatIndianDate(summary?.date ?? today)}) · ${APP_CONFIG.timezone}`}
+        title={t.dashboardTitle}
+        subtitle={`${formatIndianDate(summary?.date ?? today)} · ${APP_CONFIG.timezone}`}
         badge={
           health ? (
             <StatusBadge
@@ -137,13 +156,13 @@ export function DashboardPage() {
               className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`}
               aria-hidden="true"
             />
-            <span>Refresh</span>
+            <span>{t.refresh}</span>
           </button>
         }
       />
 
       <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-3">
-        {QUICK_ACTIONS.map((action) => {
+        {quickActions.map((action) => {
           const Icon = action.icon;
           return (
             <Link
@@ -182,52 +201,52 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">Today&apos;s Milk</span>
+                <span className="text-xs font-medium text-slate-500">{t.todaysMilk}</span>
                 <Milk className="h-4 w-4 text-dairy-700" aria-hidden="true" />
               </div>
               <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
                 {formatMlToLiters(todayTotalMl)}
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                M: {formatMlToLiters(summary.todayMorning.litersMl)} · E:{' '}
+                {t.morning}: {formatMlToLiters(summary.todayMorning.litersMl)} · {t.evening}:{' '}
                 {formatMlToLiters(summary.todayEvening.litersMl)}
               </p>
             </div>
 
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">Today&apos;s Sales</span>
+                <span className="text-xs font-medium text-slate-500">{t.todaysSales}</span>
                 <IndianRupee className="h-4 w-4 text-dairy-700" aria-hidden="true" />
               </div>
               <p className="mt-2 text-2xl font-bold tabular-nums text-dairy-800">
                 {formatPaiseToInr(todaySalesPaise)}
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                M: {formatPaiseToInr(summary.todayMorning.amountPaise)}
+                {t.morning}: {formatPaiseToInr(summary.todayMorning.amountPaise)}
               </p>
             </div>
 
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">Today&apos;s Cash</span>
+                <span className="text-xs font-medium text-slate-500">{t.todaysCash}</span>
                 <IndianRupee className="h-4 w-4 text-dairy-700" aria-hidden="true" />
               </div>
               <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
                 {formatPaiseToInr(todayCashPaise)}
               </p>
-              <p className="mt-1 text-xs text-slate-600">Collected today</p>
+              <p className="mt-1 text-xs text-slate-600">{t.monthlyCollections}: {formatPaiseToInr(summary.monthly.cashCollectedPaise)}</p>
             </div>
 
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">Pending Deliveries</span>
+                <span className="text-xs font-medium text-slate-500">{t.pendingDeliveries}</span>
                 <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
               </div>
               <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
                 {totalPendingDeliveries}
               </p>
               <p className="mt-1 text-xs text-slate-600">
-                M: {pendingMorning} · E: {pendingEvening}
+                {t.morning}: {pendingMorning} · {t.evening}: {pendingEvening}
               </p>
             </div>
           </div>
@@ -238,7 +257,7 @@ export function DashboardPage() {
               className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs transition hover:border-dairy-200"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">Morning Session</span>
+                <span className="text-xs font-medium text-slate-500">{t.morningMilk}</span>
                 <Sun className="h-4 w-4 text-amber-600" aria-hidden="true" />
               </div>
               <p className="mt-2 text-xl font-bold tabular-nums text-slate-900">
@@ -247,6 +266,9 @@ export function DashboardPage() {
               <p className="mt-1 text-xs font-medium text-dairy-800">
                 {formatPaiseToInr(summary.todayMorning.amountPaise)}
               </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-600">
+                {morningDeliveredCount} {t.deliveredCount} · {morningSkippedCount} {t.skippedCount} · {pendingMorning} {t.pendingCount}
+              </p>
             </Link>
 
             <Link
@@ -254,7 +276,7 @@ export function DashboardPage() {
               className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs transition hover:border-dairy-200"
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">Evening Session</span>
+                <span className="text-xs font-medium text-slate-500">{t.eveningMilk}</span>
                 <Moon className="h-4 w-4 text-dairy-700" aria-hidden="true" />
               </div>
               <p className="mt-2 text-xl font-bold tabular-nums text-slate-900">
@@ -263,28 +285,31 @@ export function DashboardPage() {
               <p className="mt-1 text-xs font-medium text-dairy-800">
                 {formatPaiseToInr(summary.todayEvening.amountPaise)}
               </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-600">
+                {eveningDeliveredCount} {t.deliveredCount} · {eveningSkippedCount} {t.skippedCount} · {pendingEvening} {t.pendingCount}
+              </p>
             </Link>
 
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">Active Customers</span>
+                <span className="text-xs font-medium text-slate-500">{t.activeCustomers}</span>
                 <Users className="h-4 w-4 text-dairy-700" aria-hidden="true" />
               </div>
               <p className="mt-2 text-xl font-bold tabular-nums text-slate-900">
                 {summary.activeCustomers}
               </p>
-              <p className="mt-1 text-xs text-slate-600">Regular households</p>
+              <p className="mt-1 text-xs text-slate-600">{t.customersTitle}</p>
             </div>
 
             <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs">
               <span className="text-xs font-medium text-slate-500">
-                Month ({summary.month})
+                {t.monthlyCollections} ({summary.month})
               </span>
               <p className="mt-2 text-lg font-bold tabular-nums text-dairy-800">
                 {formatPaiseToInr(summary.monthly.cashCollectedPaise)}
               </p>
               <p className="mt-1 text-xs text-amber-800">
-                Due: {formatPaiseToInr(summary.monthly.outstandingBalancePaise)}
+                {t.monthlyOutstanding}: {formatPaiseToInr(summary.monthly.outstandingBalancePaise)}
               </p>
             </div>
           </div>

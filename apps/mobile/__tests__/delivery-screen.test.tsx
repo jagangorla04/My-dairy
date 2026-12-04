@@ -2,10 +2,12 @@ import NetInfo from '@react-native-community/netinfo';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { Alert } from 'react-native';
 import { DeliveryScreenView } from '../src/components/deliveries/DeliveryScreenView';
+import { LanguageProvider } from '../src/context/LanguageContext';
 import { getKolkataToday } from '../src/lib/format';
 
-describe('DeliveryScreenView & 250 ml Stepper', () => {
+describe('DeliveryScreenView Bulk Management & 250 ml Stepper', () => {
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -20,12 +22,38 @@ describe('DeliveryScreenView & 250 ml Stepper', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('supports 250 ml stepper, Telugu labels, manual validation, historical rate preview, Delivered & Skipped submission, and month locks', async () => {
+  it('auto-selects active unlocked customers, supports Select All / Deselect All, 250 ml stepper, Skip toggle, Telugu UI, and Confirm Deliveries bulk API', async () => {
     const today = getKolkataToday();
-    const postBodies: Record<string, unknown>[] = [];
+    const bulkPostBodies: Record<string, unknown>[] = [];
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
+      const confirmBtn = buttons?.find((b) => b.style !== 'cancel');
+      confirmBtn?.onPress?.();
+    });
 
     globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes('/api/deliveries/bulk') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        bulkPostBodies.push(body);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              date: today,
+              session: 'morning',
+              totalCount: 2,
+              deliveredCount: 1,
+              skippedCount: 1,
+              pendingCount: 0,
+              totalDeliveredMl: 750,
+              totalAmountPaise: 4875,
+            },
+            meta: { requestId: 'r-bulk', timestamp: '2026-12-04T00:00:00Z' },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       if (url.includes('/api/deliveries') && (!init?.method || init.method === 'GET')) {
         return new Response(
           JSON.stringify({
@@ -51,11 +79,27 @@ describe('DeliveryScreenView & 250 ml Stepper', () => {
                   updatedAt: null,
                 },
                 {
+                  customerId: 'cust-2',
+                  customerName: 'Ramesh Rao',
+                  phone: '9111111111',
+                  address: 'Temple Street',
+                  routeOrder: 2,
+                  defaultQuantityMl: 1000,
+                  customerRatePaise: 6000,
+                  deliveryId: null,
+                  quantityMl: null,
+                  ratePerLiterPaise: 6000,
+                  amountPaise: null,
+                  status: null,
+                  notes: '',
+                  updatedAt: null,
+                },
+                {
                   customerId: 'cust-locked',
                   customerName: 'Locked Customer',
                   phone: '9999999999',
                   address: 'Street 2',
-                  routeOrder: 2,
+                  routeOrder: 3,
                   defaultQuantityMl: 1000,
                   customerRatePaise: 7000,
                   deliveryId: 'del-locked',
@@ -107,19 +151,6 @@ describe('DeliveryScreenView & 250 ml Stepper', () => {
         );
       }
 
-      if (url.includes('/api/deliveries') && init?.method === 'POST') {
-        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-        postBodies.push(body);
-        return new Response(
-          JSON.stringify({
-            success: true,
-            data: { id: 'del-1', amountPaise: 4875, ratePerLiterPaise: 6500 },
-            meta: { requestId: 'r3', timestamp: '2026-12-04T00:00:00Z' },
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
       throw new Error(`Unexpected URL: ${url}`);
     }) as unknown as typeof fetch;
 
@@ -129,20 +160,20 @@ describe('DeliveryScreenView & 250 ml Stepper', () => {
 
     const { getByTestId, findByTestId } = await render(
       <QueryClientProvider client={qc}>
-        <DeliveryScreenView initialSession="morning" />
+        <LanguageProvider>
+          <DeliveryScreenView initialSession="morning" />
+        </LanguageProvider>
       </QueryClientProvider>
     );
 
     expect(await findByTestId('qty-input-cust-1')).toBeTruthy();
 
-    // Verify counts: 1 Delivered, 1 Pending, 0 Skipped
-    expect(getByTestId('count-delivered').props.children).toBe(1);
-    expect(getByTestId('count-pending').props.children).toBe(1);
-    expect(getByTestId('count-skipped').props.children).toBe(0);
-
-    // Default 500 ml = అర లీటర్ @ ₹65/L = ₹32.50
-    expect(getByTestId('qty-telugu-cust-1').props.children).toBe('అర లీటర్');
-    expect(getByTestId('amount-preview-cust-1').props.children).toBe('₹32.50');
+    // Auto-selection: cust-1 and cust-2 are unlocked active -> 2 Selected, 0 Skipped
+    expect(getByTestId('select-checkbox-cust-1').props.accessibilityState?.checked).toBe(true);
+    expect(getByTestId('select-checkbox-cust-2').props.accessibilityState?.checked).toBe(true);
+    expect(getByTestId('select-checkbox-cust-locked').props.accessibilityState?.disabled).toBe(true);
+    expect(getByTestId('bulk-selected-count').props.children).toBe(2);
+    expect(getByTestId('bulk-skipped-count').props.children).toBe(0);
 
     // +250 ml -> 750 ml (ముప్పావు లీటర్) @ ₹65/L = ₹48.75
     await fireEvent.press(getByTestId('qty-inc-cust-1'));
@@ -150,50 +181,43 @@ describe('DeliveryScreenView & 250 ml Stepper', () => {
     expect(getByTestId('qty-telugu-cust-1').props.children).toBe('ముప్పావు లీటర్');
     expect(getByTestId('amount-preview-cust-1').props.children).toBe('₹48.75');
 
-    // Invalid manual quantity 300 ml shows error & disables Deliver
+    // Invalid manual quantity 300 ml shows error & disables Confirm Deliveries
     await fireEvent.changeText(getByTestId('qty-input-cust-1'), '300');
     expect(getByTestId('qty-error-cust-1')).toBeTruthy();
-    expect(getByTestId('deliver-btn-cust-1').props.accessibilityState?.disabled ?? true).toBe(true);
+    expect(getByTestId('confirm-bulk-deliveries-btn').props.accessibilityState?.disabled).toBe(true);
 
-    // Decrement down to 0 ml disables decrement button
-    await fireEvent.changeText(getByTestId('qty-input-cust-1'), '250');
-    expect(getByTestId('qty-telugu-cust-1').props.children).toBe('పావు లీటర్');
-    await fireEvent.press(getByTestId('qty-dec-cust-1'));
-    expect(getByTestId('qty-display-cust-1').props.children).toBe('0 ml (0 L)');
-    expect(getByTestId('qty-dec-cust-1').props.accessibilityState?.disabled).toBe(true);
-
-    // Quick-select 750 ml and Mark Delivered
+    // Restore via quick-select 750 ml
     await fireEvent.press(getByTestId('qty-quick-cust-1-750'));
-    await fireEvent.press(getByTestId('deliver-btn-cust-1'));
+    expect(getByTestId('confirm-bulk-deliveries-btn').props.accessibilityState?.disabled).toBe(false);
 
+    // Deselect All -> 0 Selected, 2 Skipped, then Select All -> 2 Selected
+    await fireEvent.press(getByTestId('deselect-all-btn'));
+    expect(getByTestId('bulk-selected-count').props.children).toBe(0);
+    expect(getByTestId('bulk-skipped-count').props.children).toBe(2);
+    await fireEvent.press(getByTestId('select-all-btn'));
+    expect(getByTestId('bulk-selected-count').props.children).toBe(2);
+
+    // Uncheck cust-2 -> 1 Delivered (cust-1 @ 750 ml) + 1 Skipped (cust-2 @ 0 ml)
+    await fireEvent.press(getByTestId('select-checkbox-cust-2'));
+    expect(getByTestId('bulk-selected-count').props.children).toBe(1);
+    expect(getByTestId('bulk-skipped-count').props.children).toBe(1);
+    expect(getByTestId('amount-preview-cust-2').props.children).toBe('₹0.00');
+
+    // Tap Confirm Deliveries -> Alert confirmation -> POST /api/deliveries/bulk
+    await fireEvent.press(getByTestId('confirm-bulk-deliveries-btn'));
     await waitFor(() => {
-      expect(postBodies.length).toBe(1);
-    });
-    expect(postBodies[0]).toEqual({
-      customerId: 'cust-1',
-      deliveryDate: today,
-      session: 'morning',
-      quantityMl: 750,
-      status: 'delivered',
-      notes: '',
+      expect(alertSpy).toHaveBeenCalledTimes(1);
+      expect(bulkPostBodies.length).toBe(1);
     });
 
-    // Skip sends 0 ml + status 'skipped'
-    await fireEvent.press(getByTestId('skip-btn-cust-1'));
-    await waitFor(() => {
-      expect(postBodies.length).toBe(2);
-    });
-    expect(postBodies[1]).toEqual({
-      customerId: 'cust-1',
-      deliveryDate: today,
+    expect(bulkPostBodies[0]).toEqual({
+      date: today,
       session: 'morning',
-      quantityMl: 0,
-      status: 'skipped',
-      notes: '',
+      deliveries: [
+        { customer_id: 'cust-1', quantity_ml: 750, status: 'delivered', notes: '' },
+        { customer_id: 'cust-2', quantity_ml: 0, status: 'skipped', notes: '' },
+      ],
     });
-
-    // Locked customer in finalized month cannot save or skip
-    expect(getByTestId('deliver-btn-cust-locked').props.accessibilityState?.disabled).toBe(true);
-    expect(getByTestId('skip-btn-cust-locked').props.accessibilityState?.disabled).toBe(true);
+    expect(await findByTestId('bulk-success-banner')).toBeTruthy();
   });
 });

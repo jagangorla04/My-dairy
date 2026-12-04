@@ -3,6 +3,7 @@ import { AuthRepository } from '../repositories/auth-repository';
 import {
   calculateAmountPaise,
   DairyRepository,
+  type BulkDeliveryResult,
   type CashPaymentRecord,
   type CustomerDeliveryHistoryRecord,
   type CustomerRateHistoryRecord,
@@ -237,6 +238,129 @@ export class DairyService {
     }
 
     return { recordedCount };
+  }
+
+  async bulkSaveDeliveries(
+    actorUserId: string,
+    input: {
+      deliveryDate: string;
+      session: DeliverySession;
+      deliveries: Array<{
+        customerId: string;
+        quantityMl: number;
+        status: DeliveryStatus;
+        notes: string;
+      }>;
+    }
+  ): Promise<BulkDeliveryResult> {
+    if (input.deliveries.length === 0) {
+      throw new ValidationError('Provide at least one delivery entry');
+    }
+
+    const seenCustomerIds = new Set<string>();
+    for (const item of input.deliveries) {
+      if (seenCustomerIds.has(item.customerId)) {
+        throw new ValidationError(`Duplicate customer entry in bulk request: ${item.customerId}`);
+      }
+      seenCustomerIds.add(item.customerId);
+    }
+
+    const customers = await this.dairyRepo.listCustomers(true);
+    const customerMap = new Map(customers.map((c) => [c.id, c]));
+    const billingMonth = input.deliveryDate.slice(0, 7);
+
+    const preparedItems: Array<{
+      customerId: string;
+      quantityMl: number;
+      ratePerLiterPaise: number;
+      amountPaise: number;
+      status: DeliveryStatus;
+      notes: string;
+    }> = [];
+
+    let deliveredCount = 0;
+    let skippedCount = 0;
+    let pendingCount = 0;
+    let totalDeliveredMl = 0;
+    let totalAmountPaise = 0;
+
+    for (const item of input.deliveries) {
+      const customer = customerMap.get(item.customerId);
+      if (!customer) {
+        throw new NotFoundError(`Customer not found: ${item.customerId}`);
+      }
+      if (!customer.isActive) {
+        throw new ValidationError(`Cannot record bulk delivery for paused customer ${customer.fullName}`);
+      }
+
+      const isLocked = await this.dairyRepo.isBillingMonthLockedForCustomer(
+        customer.id,
+        billingMonth
+      );
+      if (isLocked) {
+        throw new ConflictError(
+          `Cannot modify deliveries for ${billingMonth} because ${customer.fullName}'s monthly bill is already finalized or paid`
+        );
+      }
+
+      const effectiveQuantityMl = item.status === 'delivered' ? item.quantityMl : 0;
+      if (effectiveQuantityMl % 250 !== 0) {
+        throw new ValidationError('Milk quantity must be in 250 ml increments');
+      }
+      if (item.status === 'delivered' && effectiveQuantityMl < 250) {
+        throw new ValidationError(`Delivered quantity for ${customer.fullName} must be at least 250 ml`);
+      }
+
+      const effectiveRatePaise = await this.dairyRepo.getEffectiveRateForDate(
+        customer.id,
+        input.deliveryDate,
+        customer.ratePerLiterPaise
+      );
+      const amountPaise =
+        item.status === 'delivered'
+          ? calculateAmountPaise(effectiveQuantityMl, effectiveRatePaise)
+          : 0;
+
+      if (item.status === 'delivered') {
+        deliveredCount += 1;
+        totalDeliveredMl += effectiveQuantityMl;
+        totalAmountPaise += amountPaise;
+      } else if (item.status === 'skipped') {
+        skippedCount += 1;
+      } else {
+        pendingCount += 1;
+      }
+
+      preparedItems.push({
+        customerId: customer.id,
+        quantityMl: effectiveQuantityMl,
+        ratePerLiterPaise: effectiveRatePaise,
+        amountPaise,
+        status: item.status,
+        notes: item.notes.trim(),
+      });
+    }
+
+    const auditSummary = `${input.deliveryDate} ${input.session} bulk delivery: ${deliveredCount} delivered (${totalDeliveredMl} ml, ₹${(totalAmountPaise / 100).toFixed(2)}), ${skippedCount} skipped, ${pendingCount} pending`;
+
+    await this.dairyRepo.bulkSaveDeliveries({
+      deliveryDate: input.deliveryDate,
+      session: input.session,
+      recordedByUserId: actorUserId,
+      items: preparedItems,
+      auditSummary,
+    });
+
+    return {
+      date: input.deliveryDate,
+      session: input.session,
+      totalCount: preparedItems.length,
+      deliveredCount,
+      skippedCount,
+      pendingCount,
+      totalDeliveredMl,
+      totalAmountPaise,
+    };
   }
 
   async listMonthlyBills(billingMonth: string): Promise<MonthlyBillRecord[]> {

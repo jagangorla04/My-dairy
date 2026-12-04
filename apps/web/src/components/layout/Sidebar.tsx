@@ -1,8 +1,34 @@
 import { NavLink } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/app-config';
 import { NAV_ITEMS } from '../../config/navigation';
+import { useLanguage } from '../../context/LanguageContext';
 
 export function Sidebar() {
+  const { t } = useLanguage();
+
+  const navLabelFor = (to: string, fallback: string) => {
+    switch (to) {
+      case '/':
+        return t.navHome;
+      case '/delivery/morning':
+        return t.navMorning;
+      case '/delivery/evening':
+        return t.navEvening;
+      case '/customers':
+        return t.navCustomers;
+      case '/billing':
+        return t.navBilling;
+      case '/payments':
+        return t.navPayments;
+      case '/reports':
+        return t.navReports;
+      case '/settings':
+        return t.navSettings;
+      default:
+        return fallback;
+    }
+  };
+
   return (
     <aside
       aria-label="Primary Sidebar Navigation"
@@ -15,7 +41,7 @@ export function Sidebar() {
           className="h-11 w-11 rounded-xl object-cover shadow-xs"
         />
         <div>
-          <p className="text-lg font-bold tracking-tight text-dairy-900">{APP_CONFIG.appName}</p>
+          <p className="text-lg font-bold tracking-tight text-dairy-900">{t.appTitle}</p>
           <p className="text-xs font-medium text-slate-500">
             {APP_CONFIG.currencySymbol} INR · {APP_CONFIG.timezone}
           </p>
@@ -39,7 +65,7 @@ export function Sidebar() {
               }
             >
               <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span>{item.label}</span>
+              <span>{navLabelFor(item.to, item.label)}</span>
             </NavLink>
           );
         })}

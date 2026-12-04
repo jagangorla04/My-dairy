@@ -2,10 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLanguage } from '../../context/LanguageContext';
 import { DAIRY_COLORS } from '../../theme/tokens';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { t } = useLanguage();
   const bottomInset = Math.max(insets.bottom, 6);
 
   return (
@@ -35,8 +37,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'My Dairy',
-          tabBarLabel: 'Home',
+          title: t.appTitle,
+          tabBarLabel: t.tabHome,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="home-outline"
@@ -49,8 +51,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="delivery"
         options={{
-          title: 'Deliveries',
-          tabBarLabel: 'Delivery',
+          title: t.headerDeliveries,
+          tabBarLabel: t.tabDelivery,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="water-outline"
@@ -63,8 +65,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="customers"
         options={{
-          title: 'Customers',
-          tabBarLabel: 'Customers',
+          title: t.headerCustomers,
+          tabBarLabel: t.tabCustomers,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="people-outline"
@@ -77,8 +79,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="payments"
         options={{
-          title: 'Cash Payments',
-          tabBarLabel: 'Payments',
+          title: t.headerPayments,
+          tabBarLabel: t.tabPayments,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="cash-outline"
@@ -91,8 +93,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="more"
         options={{
-          title: 'More',
-          tabBarLabel: 'More',
+          title: t.headerMore,
+          tabBarLabel: t.tabMore,
           tabBarIcon: ({ color, size }) => (
             <Ionicons
               name="grid-outline"

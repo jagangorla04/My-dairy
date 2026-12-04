@@ -5,6 +5,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   getDeliveries,
@@ -21,6 +22,7 @@ import {
 
 export function ReportsPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const isOwner = user?.role === 'owner';
   const [date, setDate] = useState(() => getKolkataToday());
   const [month, setMonth] = useState(() => getKolkataCurrentMonth());
@@ -100,7 +102,7 @@ export function ReportsPage() {
   return (
     <section className="space-y-5">
       <PageHeader
-        title="Reports"
+        title={t.reportsTitle}
         subtitle="Daily deliveries, missed routes, and monthly ₹ sales vs collection."
         badge={<StatusBadge tone="neutral" label={month} />}
         actions={
@@ -149,7 +151,7 @@ export function ReportsPage() {
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs sm:p-5">
             <p className="text-xs font-medium text-slate-500">
-              Morning ({formatIndianDate(summary.date)})
+              {t.morning} ({formatIndianDate(summary.date)})
             </p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
               {formatMlToLiters(summary.todayMorning.litersMl)}
@@ -161,7 +163,7 @@ export function ReportsPage() {
 
           <div className="rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs sm:p-5">
             <p className="text-xs font-medium text-slate-500">
-              Evening ({formatIndianDate(summary.date)})
+              {t.evening} ({formatIndianDate(summary.date)})
             </p>
             <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
               {formatMlToLiters(summary.todayEvening.litersMl)}

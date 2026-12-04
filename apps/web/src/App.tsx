@@ -86,16 +86,20 @@ export function AuthenticatedGate() {
   return <AppRoutes />;
 }
 
+import { LanguageProvider } from './context/LanguageContext';
+
 export function App() {
   const [queryClient] = useState(() => createAppQueryClient());
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <AuthenticatedGate />
-        </BrowserRouter>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <AuthenticatedGate />
+          </BrowserRouter>
+        </AuthProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

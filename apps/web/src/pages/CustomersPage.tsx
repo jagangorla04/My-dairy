@@ -16,6 +16,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   createCustomer,
@@ -38,6 +39,7 @@ import { useNetworkStatus } from '../lib/pwa';
 
 export function CustomersPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const isOwner = user?.role === 'owner';
   const isOnline = useNetworkStatus();
   const queryClient = useQueryClient();
@@ -212,12 +214,12 @@ export function CustomersPage() {
   return (
     <section className="space-y-4 sm:space-y-5">
       <PageHeader
-        title="Customers"
+        title={t.customersTitle}
         subtitle="Manage household milk quantities, routes, and historical ₹/L rates."
         badge={
           <StatusBadge
             tone="success"
-            label={`${customers.filter((c) => c.isActive).length} Active`}
+            label={`${customers.filter((c) => c.isActive).length} ${t.activeBadge}`}
           />
         }
         actions={
@@ -229,10 +231,10 @@ export function CustomersPage() {
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-dairy-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-dairy-800 disabled:opacity-50 sm:w-auto"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>Add Customer</span>
+              <span>{t.addCustomer}</span>
             </button>
           ) : (
-            <StatusBadge tone="neutral" label="Read-Only (Manager)" />
+            <StatusBadge tone="neutral" label={t.readOnlyManager} />
           )
         }
       />

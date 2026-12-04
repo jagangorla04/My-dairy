@@ -1,11 +1,13 @@
-import { Lock, Milk, ShieldCheck } from 'lucide-react';
+import { Languages, Lock, Milk, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiClientError } from '../lib/api-client';
 
 export function LoginPage() {
   const { needsInitialSetup, login, setupInitialOwner } = useAuth();
+  const { language, t, toggleLanguage } = useLanguage();
   const [username, setUsername] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
@@ -43,17 +45,29 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-dairy-50/60 px-4 py-10">
       <div className="w-full max-w-md rounded-3xl border border-dairy-100 bg-white p-6 shadow-md sm:p-8">
+        <div className="mb-3 flex justify-end">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={`Switch language to ${t.switchLanguageTo}`}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-dairy-200 bg-dairy-50 px-3 py-1.5 text-xs font-bold text-dairy-900 transition hover:bg-dairy-100"
+          >
+            <Languages className="h-4 w-4 text-dairy-700" aria-hidden="true" />
+            <span>{language === 'en' ? 'తెలుగు / Telugu' : 'English / ఇంగ్లీష్'}</span>
+          </button>
+        </div>
+
         <div className="flex flex-col items-center text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-dairy-700 text-white shadow-xs">
             <Milk className="h-7 w-7" aria-hidden="true" />
           </div>
           <h1 className="mt-4 text-2xl font-bold text-slate-900">
-            {needsInitialSetup ? 'Set Up My Dairy Owner' : 'Sign In to My Dairy'}
+            {needsInitialSetup ? 'Set Up My Dairy Owner' : t.signInTitle}
           </h1>
           <p className="mt-1.5 text-sm text-slate-600">
             {needsInitialSetup
               ? 'Create the primary Owner account to secure your dairy records.'
-              : 'Enter your Owner or Manager credentials to continue.'}
+              : t.signInSubtitle}
           </p>
           <div className="mt-3">
             <StatusBadge
@@ -94,7 +108,7 @@ export function LoginPage() {
 
           <div>
             <label htmlFor="username" className="block text-sm font-semibold text-slate-800">
-              Username
+              {t.username}
             </label>
             <input
               id="username"
@@ -110,7 +124,7 @@ export function LoginPage() {
 
           <div>
             <label htmlFor="password" className="block text-sm font-semibold text-slate-800">
-              Password
+              {t.password}
             </label>
             <input
               id="password"
@@ -155,10 +169,10 @@ export function LoginPage() {
             <Lock className="h-5 w-5" aria-hidden="true" />
             <span>
               {submitting
-                ? 'Please wait...'
+                ? t.signingIn
                 : needsInitialSetup
                   ? 'Create Owner Account'
-                  : 'Sign In'}
+                  : t.signInButton}
             </span>
           </button>
         </form>

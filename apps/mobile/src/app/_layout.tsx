@@ -8,12 +8,14 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { DAIRY_COLORS } from '../theme/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const { user, isLoading } = useAuth();
+  const { t } = useLanguage();
   const segments = useSegments();
   const router = useRouter();
 
@@ -56,10 +58,10 @@ function RootNavigator() {
     >
       <Stack.Screen name="login" options={{ headerShown: false }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="customers/[id]" options={{ title: 'Customer Details' }} />
-      <Stack.Screen name="billing/index" options={{ title: 'Monthly Billing' }} />
-      <Stack.Screen name="reports/index" options={{ title: 'Reports' }} />
-      <Stack.Screen name="settings/index" options={{ title: 'Settings & Security' }} />
+      <Stack.Screen name="customers/[id]" options={{ title: t.headerCustomerDetails }} />
+      <Stack.Screen name="billing/index" options={{ title: t.headerBilling }} />
+      <Stack.Screen name="reports/index" options={{ title: t.headerReports }} />
+      <Stack.Screen name="settings/index" options={{ title: t.headerSettings }} />
     </Stack>
   );
 }
@@ -99,10 +101,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <StatusBar style="light" />
-          <RootNavigator />
-        </AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>
+            <StatusBar style="light" />
+            <RootNavigator />
+          </AuthProvider>
+        </LanguageProvider>
       </QueryClientProvider>
     </SafeAreaProvider>
   );

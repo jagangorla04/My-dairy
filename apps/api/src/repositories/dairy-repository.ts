@@ -2,7 +2,7 @@ import { ConflictError, NotFoundError } from '../errors/api-error';
 import { getKolkataDateString, getPreviousMonthString } from '../utils/date';
 
 export type DeliverySession = 'morning' | 'evening';
-export type DeliveryStatus = 'delivered' | 'skipped';
+export type DeliveryStatus = 'pending' | 'delivered' | 'skipped';
 export type BillStatus = 'open' | 'finalized' | 'paid';
 
 export interface DairySettings {
@@ -102,14 +102,39 @@ export interface SummaryReportData {
   date: string;
   month: string;
   activeCustomers: number;
-  todayMorning: { litersMl: number; amountPaise: number; recordedCount: number };
-  todayEvening: { litersMl: number; amountPaise: number; recordedCount: number };
+  todayMorning: {
+    litersMl: number;
+    amountPaise: number;
+    recordedCount: number;
+    deliveredCount: number;
+    skippedCount: number;
+    pendingCount: number;
+  };
+  todayEvening: {
+    litersMl: number;
+    amountPaise: number;
+    recordedCount: number;
+    deliveredCount: number;
+    skippedCount: number;
+    pendingCount: number;
+  };
   monthly: {
     totalMl: number;
     milkAmountPaise: number;
     cashCollectedPaise: number;
     outstandingBalancePaise: number;
   };
+}
+
+export interface BulkDeliveryResult {
+  date: string;
+  session: DeliverySession;
+  totalCount: number;
+  deliveredCount: number;
+  skippedCount: number;
+  pendingCount: number;
+  totalDeliveredMl: number;
+  totalAmountPaise: number;
 }
 
 export function calculateAmountPaise(quantityMl: number, ratePerLiterPaise: number): number {
@@ -685,6 +710,70 @@ export class DairyRepository {
     return eligible.length;
   }
 
+  async bulkSaveDeliveries(input: {
+    deliveryDate: string;
+    session: DeliverySession;
+    recordedByUserId: string;
+    items: Array<{
+      customerId: string;
+      quantityMl: number;
+      ratePerLiterPaise: number;
+      amountPaise: number;
+      status: DeliveryStatus;
+      notes: string;
+    }>;
+    auditSummary: string;
+  }): Promise<void> {
+    const now = new Date().toISOString();
+    const statements: D1PreparedStatement[] = input.items.map((item) =>
+      this.db
+        .prepare(
+          `INSERT INTO deliveries (
+            id, customer_id, delivery_date, session, quantity_ml, rate_per_liter_paise,
+            amount_paise, status, recorded_by_user_id, notes, created_at, updated_at
+          ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)
+          ON CONFLICT(customer_id, delivery_date, session) DO UPDATE SET
+            quantity_ml = excluded.quantity_ml,
+            rate_per_liter_paise = excluded.rate_per_liter_paise,
+            amount_paise = excluded.amount_paise,
+            status = excluded.status,
+            recorded_by_user_id = excluded.recorded_by_user_id,
+            notes = excluded.notes,
+            updated_at = excluded.updated_at`
+        )
+        .bind(
+          crypto.randomUUID(),
+          item.customerId,
+          input.deliveryDate,
+          input.session,
+          item.quantityMl,
+          item.ratePerLiterPaise,
+          item.amountPaise,
+          item.status,
+          input.recordedByUserId,
+          item.notes,
+          now
+        )
+    );
+
+    statements.push(
+      this.db
+        .prepare(
+          `INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, summary, created_at)
+           VALUES (?1, ?2, 'DELIVERY_BULK_SAVE', 'delivery', ?3, ?4, ?5)`
+        )
+        .bind(
+          crypto.randomUUID(),
+          input.recordedByUserId,
+          `${input.deliveryDate}:${input.session}`,
+          input.auditSummary,
+          now
+        )
+    );
+
+    await this.db.batch(statements);
+  }
+
   async listMonthlyBills(billingMonth: string): Promise<MonthlyBillRecord[]> {
     return this.listMonthlyBillsFiltered({ billingMonth });
   }
@@ -1117,6 +1206,9 @@ export class DairyRepository {
            session,
            COALESCE(SUM(CASE WHEN status = 'delivered' THEN quantity_ml ELSE 0 END), 0) AS liters_ml,
            COALESCE(SUM(CASE WHEN status = 'delivered' THEN amount_paise ELSE 0 END), 0) AS amount_paise,
+           COALESCE(SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END), 0) AS delivered_count,
+           COALESCE(SUM(CASE WHEN status = 'skipped' THEN 1 ELSE 0 END), 0) AS skipped_count,
+           COALESCE(SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END), 0) AS explicit_pending_count,
            COUNT(*) AS recorded_count
          FROM deliveries
          WHERE delivery_date = ?1
@@ -1127,8 +1219,28 @@ export class DairyRepository {
         session: DeliverySession;
         liters_ml: number;
         amount_paise: number;
+        delivered_count: number;
+        skipped_count: number;
+        explicit_pending_count: number;
         recorded_count: number;
       }>();
+
+    const { results: unrecordedPendingRows } = await this.db
+      .prepare(
+        `SELECT 'morning' AS session, COUNT(*) AS pending_count
+         FROM customers c
+         LEFT JOIN deliveries d
+           ON d.customer_id = c.id AND d.delivery_date = ?1 AND d.session = 'morning'
+         WHERE c.is_active = 1 AND c.morning_ml > 0 AND d.id IS NULL
+         UNION ALL
+         SELECT 'evening' AS session, COUNT(*) AS pending_count
+         FROM customers c
+         LEFT JOIN deliveries d
+           ON d.customer_id = c.id AND d.delivery_date = ?1 AND d.session = 'evening'
+         WHERE c.is_active = 1 AND c.evening_ml > 0 AND d.id IS NULL`
+      )
+      .bind(date)
+      .all<{ session: DeliverySession; pending_count: number }>();
 
     const monthLike = `${month}-%`;
     const monthDeliveryRow = await this.db
@@ -1162,6 +1274,10 @@ export class DairyRepository {
 
     const morning = todayRows.find((r) => r.session === 'morning');
     const evening = todayRows.find((r) => r.session === 'evening');
+    const morningUnrecorded =
+      unrecordedPendingRows.find((r) => r.session === 'morning')?.pending_count ?? 0;
+    const eveningUnrecorded =
+      unrecordedPendingRows.find((r) => r.session === 'evening')?.pending_count ?? 0;
 
     return {
       date,
@@ -1171,11 +1287,17 @@ export class DairyRepository {
         litersMl: Number(morning?.liters_ml ?? 0),
         amountPaise: Number(morning?.amount_paise ?? 0),
         recordedCount: Number(morning?.recorded_count ?? 0),
+        deliveredCount: Number(morning?.delivered_count ?? 0),
+        skippedCount: Number(morning?.skipped_count ?? 0),
+        pendingCount: Number(morning?.explicit_pending_count ?? 0) + Number(morningUnrecorded),
       },
       todayEvening: {
         litersMl: Number(evening?.liters_ml ?? 0),
         amountPaise: Number(evening?.amount_paise ?? 0),
         recordedCount: Number(evening?.recorded_count ?? 0),
+        deliveredCount: Number(evening?.delivered_count ?? 0),
+        skippedCount: Number(evening?.skipped_count ?? 0),
+        pendingCount: Number(evening?.explicit_pending_count ?? 0) + Number(eveningUnrecorded),
       },
       monthly: {
         totalMl: Number(monthDeliveryRow?.total_ml ?? 0),

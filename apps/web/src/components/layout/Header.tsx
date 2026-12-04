@@ -1,7 +1,8 @@
-import { Download, LogOut, Menu, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
+import { Download, Languages, LogOut, Menu, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
 import { useState } from 'react';
 import { APP_CONFIG } from '../../config/app-config';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNetworkStatus, usePwaInstallPrompt, useServiceWorkerUpdate } from '../../lib/pwa';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -13,6 +14,7 @@ interface HeaderProps {
 
 export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
   const { user, logout } = useAuth();
+  const { language, t, toggleLanguage } = useLanguage();
   const isOnline = useNetworkStatus();
   const { canInstall, promptInstall } = usePwaInstallPrompt();
   const { updateAvailable, applyUpdate } = useServiceWorkerUpdate();
@@ -44,7 +46,7 @@ export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
             />
             <div className="min-w-0">
               <span className="block whitespace-nowrap text-[15px] font-bold leading-tight text-dairy-900 sm:text-base">
-                {APP_CONFIG.appName}
+                {t.appTitle}
               </span>
               <span className="block truncate text-[11px] capitalize leading-tight text-slate-500">
                 {user ? `${user.fullName} · ${user.role}` : 'Dairy Operations'}
@@ -69,6 +71,16 @@ export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={`Switch language to ${t.switchLanguageTo}`}
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-dairy-200 bg-dairy-50 px-2.5 text-xs font-bold text-dairy-900 transition hover:bg-dairy-100 sm:px-3.5 sm:text-sm"
+          >
+            <Languages className="h-4 w-4 shrink-0 text-dairy-700" aria-hidden="true" />
+            <span>{language === 'en' ? 'తెలుగు' : 'EN'}</span>
+          </button>
+
           {canInstall ? (
             <button
               type="button"
@@ -102,7 +114,7 @@ export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
               className="inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 sm:px-3.5"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Sign Out</span>
+              <span className="hidden sm:inline">{t.signOut}</span>
             </button>
           ) : null}
         </div>
@@ -130,15 +142,16 @@ export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
           role="status"
           className="border-t border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-900 sm:px-6 sm:text-sm"
         >
-          You are offline. Changes are disabled until internet connectivity returns.
+          {t.offlineBanner}
         </div>
       ) : null}
 
       <ConfirmDialog
         isOpen={confirmLogout}
-        title="Sign Out of My Dairy?"
+        title={t.confirmSignOut}
         description="Your active session will be closed and unsaved form entries will be cleared."
-        confirmLabel="Sign Out"
+        confirmLabel={t.signOut}
+        cancelLabel={t.cancel}
         onCancel={() => setConfirmLogout(false)}
         onConfirm={() => {
           setConfirmLogout(false);

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes, AuthenticatedGate } from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { LanguageProvider } from '../context/LanguageContext';
 import { createAppQueryClient } from '../lib/query-client';
 
 function jsonResponse(data: unknown, status = 200) {
@@ -22,11 +23,13 @@ function renderWithAuth(initialRoute = '/') {
   const queryClient = createAppQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MemoryRouter initialEntries={[initialRoute]}>
-          <AuthenticatedGate />
-        </MemoryRouter>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[initialRoute]}>
+            <AuthenticatedGate />
+          </MemoryRouter>
+        </AuthProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
@@ -35,11 +38,13 @@ function renderAuthenticatedRoutes(initialRoute: string) {
   const queryClient = createAppQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MemoryRouter initialEntries={[initialRoute]}>
-          <AppRoutes />
-        </MemoryRouter>
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[initialRoute]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }
@@ -137,6 +142,20 @@ function mockCommonApi(role: 'owner' | 'manager' = 'owner') {
     }
     if (url.includes('/api/deliveries/bulk-default') && method === 'POST') {
       return Promise.resolve(jsonResponse({ recordedCount: 1 }));
+    }
+    if (url.endsWith('/api/deliveries/bulk') && method === 'POST') {
+      return Promise.resolve(
+        jsonResponse({
+          date: '2026-12-03',
+          session: 'morning',
+          totalCount: 3,
+          deliveredCount: 2,
+          skippedCount: 1,
+          pendingCount: 0,
+          totalDeliveredMl: 1750,
+          totalAmountPaise: 10500,
+        })
+      );
     }
     if (url.includes('/api/deliveries') && method === 'POST') {
       return Promise.resolve(
@@ -427,18 +446,28 @@ describe('My Dairy Mobile-First UI & Workflows', () => {
     moreView.unmount();
   });
 
-  it('supports 3-section 250 ml stepper, decrement disable at zero, manual ml/L validation, Telugu labels, and bulk confirmation', async () => {
+  it('supports 3-section 250 ml stepper, bulk Select All/Deselect All, Telugu quantity labels, and Confirm Deliveries submission', async () => {
     const user = userEvent.setup();
     const fetchSpy = mockCommonApi('manager');
 
     renderAuthenticatedRoutes('/delivery/morning');
 
     await waitFor(() => {
-      expect(screen.getByText('Delivered 1 · Skipped 1 · Pending 1')).toBeInTheDocument();
+      expect(screen.getByText('1 Delivered · 1 Skipped · 1 Pending')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Missed / Skipped')).toBeInTheDocument();
-    expect(screen.getByText('Pending')).toBeInTheDocument();
+    expect(screen.getByText('SKIPPED')).toBeInTheDocument();
+    expect(screen.getByText('PENDING')).toBeInTheDocument();
+
+    // Auto-selection: Pending Customer defaults checked (Deliver), Missed Customer unchecked (Skip)
+    const pendingCheckbox = screen.getByRole('checkbox', {
+      name: 'Deliver milk to Pending Customer',
+    });
+    const missedCheckbox = screen.getByRole('checkbox', {
+      name: 'Deliver milk to Missed Customer',
+    });
+    expect(pendingCheckbox).toBeChecked();
+    expect(missedCheckbox).not.toBeChecked();
 
     // Default for Pending Customer is 500 ml (అర లీటర్)
     expect(screen.getByLabelText('Selected quantity for Pending Customer')).toHaveTextContent(
@@ -509,7 +538,7 @@ describe('My Dairy Mobile-First UI & Workflows', () => {
       '₹15.00'
     );
 
-    // Decrement by 250 ml -> 0 ml disables decrement button
+    // Decrement by 250 ml -> 0 ml marks customer skipped and disables decrement button
     const decrementBtn = screen.getByRole('button', {
       name: 'Decrease quantity by 250 ml for Pending Customer',
     });
@@ -518,19 +547,49 @@ describe('My Dairy Mobile-First UI & Workflows', () => {
     expect(screen.getByLabelText('Selected quantity for Pending Customer')).toHaveTextContent(
       '0 ml (0 L)'
     );
+    expect(pendingCheckbox).not.toBeChecked();
     expect(decrementBtn).toBeDisabled();
 
-    // Tap Bulk Default -> opens confirmation dialog before executing
-    await user.click(screen.getByRole('button', { name: /Mark 1 Pending Default/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Confirm Bulk Delivery' }));
+    // Test Deselect All then Select All (c1 Delivered Customer is month-locked on paid bill, c2/c3 toggle freely)
+    await user.click(screen.getByRole('button', { name: 'Deselect All' }));
+    expect(missedCheckbox).not.toBeChecked();
+    expect(pendingCheckbox).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Select All' }));
+    expect(pendingCheckbox).toBeChecked();
+    expect(missedCheckbox).toBeChecked();
+    await user.click(missedCheckbox);
+
+    // Tap Confirm Deliveries -> opens confirmation dialog -> submits POST /api/deliveries/bulk
+    await user.click(screen.getByRole('button', { name: /Confirm Deliveries \(1\)/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm Deliveries' }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/deliveries/bulk-default',
+        '/api/deliveries/bulk',
         expect.objectContaining({ method: 'POST' })
       );
     });
+  });
+
+  it('switches UI cleanly between English and Telugu via the header language toggle', async () => {
+    const user = userEvent.setup();
+    mockCommonApi('manager');
+
+    renderAuthenticatedRoutes('/delivery/morning');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Select All' })).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Switch language to తెలుగు/i }));
+    expect(screen.getByRole('button', { name: 'అన్నీ ఎంచుకోండి' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /డెలివరీలు నిర్ధారించండి/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('మన డెయిరీ').length).toBeGreaterThanOrEqual(1);
+
+    // Reset back to English so later tests remain clean
+    await user.click(screen.getByRole('button', { name: /Switch language to English/i }));
+    expect(screen.getByRole('button', { name: 'Select All' })).toBeInTheDocument();
   });
 
   it('enforces Owner vs Manager RBAC across Customers, Billing, Reports, and More', async () => {

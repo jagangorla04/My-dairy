@@ -3,6 +3,8 @@ import { MOBILE_CONFIG } from '../config/env';
 import type { AuthUser, MobileAuthSessionResponse, UserRole, UserSessionInfo } from '../types/auth';
 import type {
   AuditLogRecord,
+  BulkDeliveryEntryInput,
+  BulkDeliveryResult,
   CashPaymentRecord,
   CustomerDeliveryHistoryRecord,
   CustomerRateHistoryRecord,
@@ -282,6 +284,17 @@ export function recordDelivery(input: {
       body: JSON.stringify(input),
     }
   );
+}
+
+export function bulkSaveDeliveries(input: {
+  date: string;
+  session: DeliverySession;
+  deliveries: BulkDeliveryEntryInput[];
+}): Promise<BulkDeliveryResult> {
+  return apiRequest<BulkDeliveryResult>('/api/deliveries/bulk', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }
 
 export function bulkRecordDefaultDeliveries(input: {

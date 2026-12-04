@@ -7,6 +7,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   changePassword,
@@ -23,6 +24,7 @@ import { useNetworkStatus } from '../lib/pwa';
 
 export function SettingsPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const { hash } = useLocation();
   const isOwner = user?.role === 'owner';
   const isOnline = useNetworkStatus();
@@ -176,7 +178,7 @@ export function SettingsPage() {
   return (
     <section className="space-y-5">
       <PageHeader
-        title="Settings & Security"
+        title={t.settingsTitle}
         subtitle="Dairy defaults, password security, Manager accounts, and audit logs."
         badge={<StatusBadge tone="success" label={`Role: ${user?.role ?? 'user'}`} />}
       />

@@ -1,23 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Check,
   CheckCheck,
+  CheckSquare,
   Lock,
   Minus,
   Moon,
   Plus,
   Search,
-  SkipForward,
+  Square,
   Sun,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   ApiClientError,
-  bulkRecordDefaultDeliveries,
+  bulkSaveDeliveries,
   getDeliveries,
   listMonthlyBills,
-  recordDelivery,
+  type BulkDeliveryItemInput,
   type DeliverySession,
   type SessionDeliveryItem,
 } from '../../lib/api-client';
@@ -47,6 +48,12 @@ interface DeliverySessionBoardProps {
   subtitle: string;
 }
 
+interface RowDraft {
+  selected: boolean;
+  unit: 'ml' | 'L';
+  inputText: string;
+}
+
 function formatInputForUnit(ml: number, unit: 'ml' | 'L'): string {
   if (unit === 'ml') {
     return String(ml);
@@ -59,120 +66,138 @@ function formatInputForUnit(ml: number, unit: 'ml' | 'L'): string {
   return `${whole}.${String(rem).padStart(3, '0').replace(/0+$/, '')}`;
 }
 
+function getDefaultSelected(item: SessionDeliveryItem): boolean {
+  if (item.status === 'skipped') {
+    return false;
+  }
+  if (item.status === 'delivered') {
+    return true;
+  }
+  return item.defaultQuantityMl > 0;
+}
+
+function getDefaultQuantityMl(item: SessionDeliveryItem): number {
+  if (item.status === 'delivered' && item.quantityMl !== null && item.quantityMl > 0) {
+    return item.quantityMl;
+  }
+  return item.defaultQuantityMl;
+}
+
 function DeliveryRowCard({
   item,
-  deliveryDate,
-  session,
+  selected,
+  unit,
+  inputText,
+  parsedMl,
+  validDraftMl,
   isOnline,
   isMonthLocked,
-  onSave,
-  isSavingThisRow,
-  isRecentlySaved,
+  isSavingBatch,
+  onToggleSelected,
+  onChangeInput,
+  onToggleUnit,
+  onSetExactMl,
+  onAdjustMl,
 }: {
   item: SessionDeliveryItem;
-  deliveryDate: string;
-  session: DeliverySession;
+  selected: boolean;
+  unit: 'ml' | 'L';
+  inputText: string;
+  parsedMl: number | null;
+  validDraftMl: number | null;
   isOnline: boolean;
   isMonthLocked: boolean;
-  onSave: (payload: {
-    customerId: string;
-    deliveryDate: string;
-    session: DeliverySession;
-    quantityMl: number;
-    status: 'delivered' | 'skipped';
-    notes: string;
-  }) => void;
-  isSavingThisRow: boolean;
-  isRecentlySaved: boolean;
+  isSavingBatch: boolean;
+  onToggleSelected: (nextSelected: boolean) => void;
+  onChangeInput: (text: string) => void;
+  onToggleUnit: () => void;
+  onSetExactMl: (ml: number) => void;
+  onAdjustMl: (deltaMl: number) => void;
 }) {
-  const initialMl = item.quantityMl ?? item.defaultQuantityMl;
-  const [unit, setUnit] = useState<'ml' | 'L'>('ml');
-  const [inputText, setInputText] = useState<string>(() => formatInputForUnit(initialMl, 'ml'));
-
-  useEffect(() => {
-    const nextMl = item.quantityMl ?? item.defaultQuantityMl;
-    setInputText(formatInputForUnit(nextMl, unit));
-  }, [item.quantityMl, item.defaultQuantityMl, unit]);
-
-  const parsedMl = parseQuantityInputToMl(inputText, unit);
-  const isValidStep = isValidMilkQuantityMl(parsedMl);
-  const validDraftMl = isValidStep ? parsedMl : null;
-  const canDeliver = validDraftMl !== null && validDraftMl >= MILK_STEP_ML;
-  const canSkip = parsedMl === null || isValidStep;
-
+  const { t } = useLanguage();
   const applicableRatePaise = item.ratePerLiterPaise;
+  const effectiveMl = selected ? validDraftMl : 0;
   const previewAmountPaise =
-    validDraftMl !== null ? calculateDeliveryAmountPaise(validDraftMl, applicableRatePaise) : null;
-  const teluguLabel = validDraftMl !== null ? getTeluguQuantityLabel(validDraftMl) : null;
+    effectiveMl !== null ? calculateDeliveryAmountPaise(effectiveMl, applicableRatePaise) : null;
+  const teluguLabel = effectiveMl !== null ? getTeluguQuantityLabel(effectiveMl) : null;
   const isZeroOrLess = parsedMl !== null && parsedMl <= 0;
+  const isValidStep = validDraftMl !== null;
 
-  const setExactMl = (nextMl: number) => {
-    const clamped = Math.max(0, Math.min(100_000, nextMl));
-    setInputText(formatInputForUnit(clamped, unit));
-  };
-
-  const adjustMl = (delta: number) => {
-    const base = validDraftMl ?? item.quantityMl ?? item.defaultQuantityMl;
-    const snappedBase = Math.round(base / MILK_STEP_ML) * MILK_STEP_ML;
-    setExactMl(snappedBase + delta);
-  };
-
-  const handleToggleUnit = () => {
-    const nextUnit: 'ml' | 'L' = unit === 'ml' ? 'L' : 'ml';
-    if (parsedMl !== null) {
-      setInputText(formatInputForUnit(parsedMl, nextUnit));
-    }
-    setUnit(nextUnit);
-  };
-
-  const disabled = !isOnline || isSavingThisRow || isMonthLocked;
+  const disabled = !isOnline || isSavingBatch || isMonthLocked;
 
   let validationMessage: string | null = null;
-  if (inputText.trim() !== '') {
-    if (parsedMl === null || !isValidStep) {
+  if (selected) {
+    if (inputText.trim() === '') {
+      validationMessage = 'Enter a quantity in 250 ml increments.';
+    } else if (parsedMl === null || !isValidStep) {
       validationMessage =
         'Enter a non-negative multiple of 250 ml (e.g. 250 ml, 500 ml, 750 ml, 1 L, 1.25 L).';
-    } else if (parsedMl === 0 && item.status !== 'skipped') {
-      validationMessage = '0 ml is only allowed for Skipped deliveries. Tap Skip or select ≥ 250 ml.';
+    } else if (parsedMl < MILK_STEP_ML) {
+      validationMessage = 'Selected deliveries must be ≥ 250 ml. Uncheck to Skip.';
     }
-  } else {
-    validationMessage = 'Enter a quantity in 250 ml increments.';
   }
 
-  const statusBadge =
+  const savedStatusBadge =
     item.status === 'delivered' ? (
       <StatusBadge
         tone="success"
-        label={`Delivered ${formatMlToLiters(item.quantityMl ?? 0)} · ${formatPaiseToInr(item.amountPaise ?? 0)}`}
+        label={`${t.statusDelivered} ${formatMlToLiters(item.quantityMl ?? 0)} · ${formatPaiseToInr(item.amountPaise ?? 0)}`}
       />
     ) : item.status === 'skipped' ? (
-      <StatusBadge tone="warning" label="Missed / Skipped" />
+      <StatusBadge tone="warning" label={t.statusSkipped} />
     ) : (
-      <StatusBadge tone="neutral" label="Pending" />
+      <StatusBadge tone="neutral" label={t.statusPending} />
     );
 
   return (
-    <article className="rounded-2xl border border-dairy-100 bg-white p-3.5 shadow-xs sm:p-4">
+    <article
+      className={`rounded-2xl border bg-white p-3.5 shadow-xs transition sm:p-4 ${
+        selected ? 'border-dairy-200' : 'border-amber-200 bg-amber-50/20'
+      }`}
+    >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-base font-bold text-slate-900">{item.customerName}</h2>
-            <p className="mt-0.5 text-xs text-slate-600">
-              Default: <span className="font-semibold">{formatMlDual(item.defaultQuantityMl)}</span>{' '}
-              · Rate: <span className="font-semibold">{formatPaiseToInr(applicableRatePaise)}/L</span>
-              {item.address ? ` · ${item.address}` : ''}
-            </p>
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <label className="mt-0.5 flex cursor-pointer items-center">
+              <input
+                type="checkbox"
+                aria-label={`Deliver milk to ${item.customerName}`}
+                checked={selected}
+                disabled={disabled}
+                onChange={(e) => onToggleSelected(e.target.checked)}
+                className="h-6 w-6 rounded-md border-2 border-dairy-400 text-dairy-700 accent-dairy-700 focus:ring-2 focus:ring-dairy-600 disabled:cursor-not-allowed disabled:opacity-50"
+              />
+            </label>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-base font-bold text-slate-900">{item.customerName}</h2>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                    selected
+                      ? 'bg-dairy-100 text-dairy-900'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {selected ? t.deliverLabel : t.skipLabel}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {t.defaultLabel}: <span className="font-semibold">{formatMlDual(item.defaultQuantityMl)}</span>{' '}
+                · {t.rateLabel}: <span className="font-semibold">{formatPaiseToInr(applicableRatePaise)}/L</span>
+                {item.address ? ` · ${item.address}` : ''}
+              </p>
+            </div>
           </div>
+
           <div className="flex flex-wrap items-center gap-1.5">
-            {statusBadge}
+            {savedStatusBadge}
             {isMonthLocked ? (
               <StatusBadge
                 tone="neutral"
-                label="Month Locked"
+                label={t.monthLocked}
                 icon={<Lock className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />}
               />
             ) : null}
-            {isRecentlySaved ? <StatusBadge tone="success" label="Saved" /> : null}
           </div>
         </div>
 
@@ -183,7 +208,7 @@ function DeliveryRowCard({
               aria-label={`Selected quantity for ${item.customerName}`}
               className="text-dairy-900"
             >
-              {validDraftMl !== null ? formatMlDual(validDraftMl) : 'Invalid'}
+              {effectiveMl !== null ? formatMlDual(effectiveMl) : 'Invalid'}
             </strong>
             {teluguLabel ? (
               <span
@@ -209,8 +234,8 @@ function DeliveryRowCard({
           <button
             type="button"
             aria-label={`Decrease quantity by 250 ml for ${item.customerName}`}
-            disabled={disabled || isZeroOrLess}
-            onClick={() => adjustMl(-MILK_STEP_ML)}
+            disabled={disabled || !selected || isZeroOrLess}
+            onClick={() => onAdjustMl(-MILK_STEP_ML)}
             className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-dairy-200 bg-dairy-50/60 px-2.5 text-xs font-bold text-dairy-900 transition hover:bg-dairy-100 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5 sm:text-sm"
           >
             <Minus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -222,15 +247,15 @@ function DeliveryRowCard({
               type="text"
               inputMode="decimal"
               aria-label={`Manual quantity for ${item.customerName}`}
-              disabled={disabled}
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
+              disabled={disabled || !selected}
+              value={selected ? inputText : formatInputForUnit(0, unit)}
+              onChange={(e) => onChangeInput(e.target.value)}
               className="min-h-12 w-full min-w-0 px-2 text-center text-base font-bold tabular-nums text-slate-900 focus:outline-none disabled:bg-slate-50 sm:px-3"
             />
             <button
               type="button"
-              disabled={disabled}
-              onClick={handleToggleUnit}
+              disabled={disabled || !selected}
+              onClick={onToggleUnit}
               aria-label={`Switch quantity unit for ${item.customerName}`}
               className="min-h-12 shrink-0 border-l border-dairy-200 bg-dairy-50 px-2.5 text-xs font-bold text-dairy-900 hover:bg-dairy-100 disabled:opacity-50 sm:px-3"
             >
@@ -242,7 +267,7 @@ function DeliveryRowCard({
             type="button"
             aria-label={`Increase quantity by 250 ml for ${item.customerName}`}
             disabled={disabled}
-            onClick={() => adjustMl(MILK_STEP_ML)}
+            onClick={() => onAdjustMl(MILK_STEP_ML)}
             className="inline-flex min-h-12 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-dairy-200 bg-dairy-50/60 px-2.5 text-xs font-bold text-dairy-900 transition hover:bg-dairy-100 disabled:cursor-not-allowed disabled:opacity-45 sm:px-3.5 sm:text-sm"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -256,15 +281,15 @@ function DeliveryRowCard({
           className="grid grid-cols-4 gap-1.5 sm:grid-cols-8"
         >
           {QUICK_MILK_QUANTITIES_ML.map((qtyMl) => {
-            const isSelected = validDraftMl === qtyMl;
+            const isSelectedQty = selected && validDraftMl === qtyMl;
             return (
               <button
                 key={qtyMl}
                 type="button"
                 disabled={disabled}
-                onClick={() => setExactMl(qtyMl)}
+                onClick={() => onSetExactMl(qtyMl)}
                 className={`min-h-10 rounded-xl border px-1.5 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
-                  isSelected
+                  isSelectedQty
                     ? 'border-dairy-700 bg-dairy-700 text-white'
                     : 'border-dairy-100 bg-dairy-50/40 text-dairy-900 hover:bg-dairy-100'
                 }`}
@@ -280,49 +305,6 @@ function DeliveryRowCard({
             {validationMessage}
           </p>
         ) : null}
-
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <button
-            type="button"
-            disabled={disabled || !canDeliver || validDraftMl === null}
-            onClick={() => {
-              if (validDraftMl !== null) {
-                onSave({
-                  customerId: item.customerId,
-                  deliveryDate,
-                  session,
-                  quantityMl: validDraftMl,
-                  status: 'delivered',
-                  notes: item.notes,
-                });
-              }
-            }}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-dairy-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-dairy-800 disabled:opacity-50 sm:flex-none"
-          >
-            <Check className="h-4 w-4" aria-hidden="true" />
-            <span>{isSavingThisRow ? 'Saving...' : 'Delivered'}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={disabled || !canSkip}
-            onClick={() => {
-              setExactMl(0);
-              onSave({
-                customerId: item.customerId,
-                deliveryDate,
-                session,
-                quantityMl: 0,
-                status: 'skipped',
-                notes: item.notes,
-              });
-            }}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50 sm:flex-none"
-          >
-            <SkipForward className="h-4 w-4" aria-hidden="true" />
-            <span>Skip</span>
-          </button>
-        </div>
       </div>
     </article>
   );
@@ -330,16 +312,21 @@ function DeliveryRowCard({
 
 export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessionBoardProps) {
   const queryClient = useQueryClient();
+  const { language, t } = useLanguage();
   const isOnline = useNetworkStatus();
   const [deliveryDate, setDeliveryDate] = useState<string>(() => getKolkataToday());
   const [search, setSearch] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
-  const [savingCustomerId, setSavingCustomerId] = useState<string | null>(null);
-  const [recentlySavedCustomerId, setRecentlySavedCustomerId] = useState<string | null>(null);
   const [confirmBulkOpen, setConfirmBulkOpen] = useState(false);
+  const [sessionState, setSessionState] = useState<{
+    key: string;
+    drafts: Record<string, RowDraft>;
+  }>({ key: '', drafts: {} });
 
   const deliveryMonth = deliveryDate.slice(0, 7);
+  const sessionKey = `${deliveryDate}:${session}`;
+  const currentDrafts = sessionState.key === sessionKey ? sessionState.drafts : {};
 
   const query = useQuery({
     queryKey: ['deliveries', deliveryDate, session],
@@ -360,42 +347,139 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
     );
   }, [billsQuery.data]);
 
-  const invalidateRelated = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['deliveries', deliveryDate, session] });
-    await queryClient.invalidateQueries({ queryKey: ['summary-report'] });
+  const items = query.data?.items ?? [];
+
+  const resolveDraft = (item: SessionDeliveryItem): RowDraft => {
+    const existing = currentDrafts[item.customerId];
+    if (existing) {
+      return existing;
+    }
+    const defaultMl = getDefaultQuantityMl(item);
+    return {
+      selected: getDefaultSelected(item),
+      unit: 'ml',
+      inputText: formatInputForUnit(defaultMl, 'ml'),
+    };
   };
 
-  const saveMutation = useMutation({
-    mutationFn: recordDelivery,
-    onMutate: (variables) => {
-      setSavingCustomerId(variables.customerId);
-      setActionError(null);
-      setActionSuccess(null);
-    },
-    onSuccess: async (_data, variables) => {
-      setRecentlySavedCustomerId(variables.customerId);
-      setActionSuccess(
-        variables.status === 'delivered'
-          ? `Saved ${formatMlDual(variables.quantityMl)} delivery.`
-          : 'Marked customer as skipped (0 ml).'
-      );
-      await invalidateRelated();
-    },
-    onError: (err) => {
-      setActionError(err instanceof ApiClientError ? err.message : 'Unable to save delivery');
-    },
-    onSettled: () => {
-      setSavingCustomerId(null);
-    },
+  const updateRowDraft = (customerId: string, item: SessionDeliveryItem, updater: (prev: RowDraft) => RowDraft) => {
+    setActionError(null);
+    setActionSuccess(null);
+    setSessionState((prev) => {
+      const baseMap = prev.key === sessionKey ? prev.drafts : {};
+      const current = baseMap[customerId] ?? {
+        selected: getDefaultSelected(item),
+        unit: 'ml' as const,
+        inputText: formatInputForUnit(getDefaultQuantityMl(item), 'ml'),
+      };
+      return {
+        key: sessionKey,
+        drafts: {
+          ...baseMap,
+          [customerId]: updater(current),
+        },
+      };
+    });
+  };
+
+  const editableItems = useMemo(
+    () => items.filter((item) => !lockedCustomerIds.has(item.customerId)),
+    [items, lockedCustomerIds]
+  );
+
+  const handleSelectAll = () => {
+    setActionError(null);
+    setActionSuccess(null);
+    const nextDrafts: Record<string, RowDraft> = { ...currentDrafts };
+    for (const item of editableItems) {
+      const prevDraft = resolveDraft(item);
+      const parsed = parseQuantityInputToMl(prevDraft.inputText, prevDraft.unit);
+      const safeMl =
+        parsed !== null && isValidMilkQuantityMl(parsed) && parsed >= MILK_STEP_ML
+          ? parsed
+          : item.defaultQuantityMl >= MILK_STEP_ML
+            ? item.defaultQuantityMl
+            : MILK_STEP_ML;
+      nextDrafts[item.customerId] = {
+        ...prevDraft,
+        selected: true,
+        inputText: formatInputForUnit(safeMl, prevDraft.unit),
+      };
+    }
+    setSessionState({ key: sessionKey, drafts: nextDrafts });
+  };
+
+  const handleDeselectAll = () => {
+    setActionError(null);
+    setActionSuccess(null);
+    const nextDrafts: Record<string, RowDraft> = { ...currentDrafts };
+    for (const item of editableItems) {
+      const prevDraft = resolveDraft(item);
+      nextDrafts[item.customerId] = {
+        ...prevDraft,
+        selected: false,
+      };
+    }
+    setSessionState({ key: sessionKey, drafts: nextDrafts });
+  };
+
+  const rowSummaries = items.map((item) => {
+    const isLocked = lockedCustomerIds.has(item.customerId);
+    const draft = resolveDraft(item);
+    const parsedMl = parseQuantityInputToMl(draft.inputText, draft.unit);
+    const validDraftMl = parsedMl !== null && isValidMilkQuantityMl(parsedMl) ? parsedMl : null;
+    const effectiveSelected = isLocked ? item.status === 'delivered' : draft.selected;
+    const effectiveQuantityMl = isLocked
+      ? item.status === 'delivered'
+        ? item.quantityMl ?? 0
+        : 0
+      : effectiveSelected
+        ? validDraftMl
+        : 0;
+    const isRowInvalid =
+      !isLocked && effectiveSelected && (effectiveQuantityMl === null || effectiveQuantityMl < MILK_STEP_ML);
+
+    return {
+      item,
+      isLocked,
+      draft,
+      parsedMl,
+      validDraftMl,
+      effectiveSelected,
+      effectiveQuantityMl,
+      isRowInvalid,
+    };
   });
 
+  const selectedCustomerCount = rowSummaries.filter((r) => !r.isLocked && r.effectiveSelected).length;
+  const skippedCustomerCount = rowSummaries.filter((r) => !r.isLocked && !r.effectiveSelected).length;
+  const totalExpectedMl = rowSummaries.reduce(
+    (sum, r) => sum + (r.effectiveQuantityMl ?? 0),
+    0
+  );
+  const totalEstimatedPaise = rowSummaries.reduce(
+    (sum, r) =>
+      sum +
+      (r.effectiveQuantityMl !== null
+        ? calculateDeliveryAmountPaise(r.effectiveQuantityMl, r.item.ratePerLiterPaise)
+        : 0),
+    0
+  );
+  const invalidRowCount = rowSummaries.filter((r) => r.isRowInvalid).length;
+
   const bulkMutation = useMutation({
-    mutationFn: bulkRecordDefaultDeliveries,
+    mutationFn: bulkSaveDeliveries,
     onSuccess: async (data) => {
       setConfirmBulkOpen(false);
       setActionError(null);
-      setActionSuccess(`Recorded ${data.recordedCount} pending default deliveries.`);
-      await invalidateRelated();
+      setActionSuccess(
+        language === 'te'
+          ? `${data.deliveredCount} వేసినవి · ${data.skippedCount} ఆపినవి (${formatMlToLiters(data.totalDeliveredMl)}, ${formatPaiseToInr(data.totalAmountPaise)}) సేవ్ అయ్యాయి.`
+          : `Saved ${data.deliveredCount} delivered and ${data.skippedCount} skipped (${formatMlToLiters(data.totalDeliveredMl)} · ${formatPaiseToInr(data.totalAmountPaise)}).`
+      );
+      setSessionState({ key: sessionKey, drafts: {} });
+      await queryClient.invalidateQueries({ queryKey: ['deliveries'] });
+      await queryClient.invalidateQueries({ queryKey: ['summary-report'] });
     },
     onError: (err) => {
       setConfirmBulkOpen(false);
@@ -403,46 +487,47 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
     },
   });
 
-  const items = query.data?.items ?? [];
-  const filteredItems = useMemo(() => {
+  function handleConfirmBulkSubmit() {
+    const deliveriesPayload: BulkDeliveryItemInput[] = rowSummaries
+      .filter((r) => !r.isLocked)
+      .map((r) => ({
+        customer_id: r.item.customerId,
+        quantity_ml: r.effectiveSelected ? (r.effectiveQuantityMl ?? 0) : 0,
+        status: r.effectiveSelected ? 'delivered' : 'skipped',
+        notes: r.item.notes,
+      }));
+
+    bulkMutation.mutate({
+      date: deliveryDate,
+      session,
+      deliveries: deliveriesPayload,
+    });
+  }
+
+  const filteredSummaries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
+    if (!q) return rowSummaries;
+    return rowSummaries.filter(
+      ({ item }) =>
         item.customerName.toLowerCase().includes(q) ||
         item.phone.toLowerCase().includes(q) ||
         item.address.toLowerCase().includes(q)
     );
-  }, [items, search]);
+  }, [rowSummaries, search]);
 
-  const totalDeliveredMl = items.reduce(
-    (sum, item) => sum + (item.status === 'delivered' ? item.quantityMl ?? 0 : 0),
-    0
-  );
-  const totalAmountPaise = items.reduce(
-    (sum, item) => sum + (item.status === 'delivered' ? item.amountPaise ?? 0 : 0),
-    0
-  );
-
-  const deliveredCount = items.filter((item) => item.status === 'delivered').length;
-  const skippedCount = items.filter((item) => item.status === 'skipped').length;
-  const pendingCount = items.filter((item) => item.deliveryId === null).length;
-  const pendingWithDefault = items.filter(
-    (item) =>
-      item.deliveryId === null &&
-      item.defaultQuantityMl > 0 &&
-      !lockedCustomerIds.has(item.customerId)
-  ).length;
+  const savedDeliveredCount = items.filter((item) => item.status === 'delivered').length;
+  const savedSkippedCount = items.filter((item) => item.status === 'skipped').length;
+  const savedPendingCount = items.filter((item) => item.deliveryId === null).length;
 
   return (
-    <section className="space-y-4 sm:space-y-5">
+    <section className="space-y-4 pb-24 sm:space-y-5 lg:pb-8">
       <PageHeader
-        title={title}
+        title={language === 'te' ? (session === 'morning' ? t.navMorning : t.navEvening) : title}
         subtitle={`${subtitle} (${formatIndianDate(deliveryDate)})`}
         badge={
           <StatusBadge
             tone="success"
-            label={`Delivered ${deliveredCount} · Skipped ${skippedCount} · Pending ${pendingCount}`}
+            label={`${savedDeliveredCount} ${t.deliveredCount} · ${savedSkippedCount} ${t.skippedCount} · ${savedPendingCount} ${t.pendingCount}`}
           />
         }
         actions={
@@ -460,15 +545,13 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
 
             <button
               type="button"
-              disabled={!isOnline || bulkMutation.isPending || pendingWithDefault === 0}
+              disabled={!isOnline || bulkMutation.isPending || editableItems.length === 0 || invalidRowCount > 0}
               onClick={() => setConfirmBulkOpen(true)}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-dairy-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-dairy-800 disabled:opacity-50"
             >
               <CheckCheck className="h-4 w-4" aria-hidden="true" />
               <span>
-                {bulkMutation.isPending
-                  ? 'Recording...'
-                  : `Mark ${pendingWithDefault} Pending Default`}
+                {bulkMutation.isPending ? t.confirmingDeliveries : t.confirmDeliveries}
               </span>
             </button>
           </div>
@@ -491,7 +574,7 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
           }`}
         >
           <Sun className="h-4 w-4" aria-hidden="true" />
-          <span>Morning</span>
+          <span>{t.morning}</span>
         </Link>
         <Link
           to="/delivery/evening"
@@ -504,8 +587,46 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
           }`}
         >
           <Moon className="h-4 w-4" aria-hidden="true" />
-          <span>Evening</span>
+          <span>{t.evening}</span>
         </Link>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dairy-100 bg-white p-3 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={!isOnline || bulkMutation.isPending || editableItems.length === 0}
+            onClick={handleSelectAll}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-dairy-200 bg-dairy-50 px-3.5 py-2 text-xs font-bold text-dairy-900 transition hover:bg-dairy-100 disabled:opacity-50 sm:text-sm"
+          >
+            <CheckSquare className="h-4 w-4 text-dairy-700" aria-hidden="true" />
+            <span>{t.selectAll}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!isOnline || bulkMutation.isPending || editableItems.length === 0}
+            onClick={handleDeselectAll}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50 sm:text-sm"
+          >
+            <Square className="h-4 w-4 text-amber-700" aria-hidden="true" />
+            <span>{t.deselectAll}</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          disabled={!isOnline || bulkMutation.isPending || editableItems.length === 0 || invalidRowCount > 0}
+          onClick={() => setConfirmBulkOpen(true)}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-dairy-700 px-4 py-2 text-sm font-bold text-white transition hover:bg-dairy-800 disabled:opacity-50 sm:w-auto"
+        >
+          <CheckCheck className="h-4 w-4" aria-hidden="true" />
+          <span>
+            {bulkMutation.isPending
+              ? t.confirmingDeliveries
+              : `${t.confirmDeliveries} (${selectedCustomerCount})`}
+          </span>
+        </button>
       </div>
 
       <div className="relative">
@@ -521,7 +642,7 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search customer name, phone, or address..."
+          placeholder={t.searchCustomersPlaceholder}
           className="min-h-12 w-full rounded-xl border border-dairy-100 bg-white pl-11 pr-4 text-sm text-slate-900 shadow-xs focus:border-dairy-700"
         />
       </div>
@@ -544,23 +665,29 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
         </div>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
         <div className="rounded-2xl border border-dairy-100 bg-white p-3 shadow-xs sm:p-4">
-          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">Delivered</p>
+          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">{t.selectedCustomers}</p>
           <p className="mt-1 text-base font-bold tabular-nums text-dairy-800 sm:text-lg">
-            {formatMlToLiters(totalDeliveredMl)}
+            {selectedCustomerCount}
           </p>
         </div>
         <div className="rounded-2xl border border-dairy-100 bg-white p-3 shadow-xs sm:p-4">
-          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">Sales Value</p>
+          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">{t.skippedCustomers}</p>
+          <p className="mt-1 text-base font-bold tabular-nums text-amber-800 sm:text-lg">
+            {skippedCustomerCount}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-dairy-100 bg-white p-3 shadow-xs sm:p-4">
+          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">{t.expectedMilk}</p>
           <p className="mt-1 text-base font-bold tabular-nums text-slate-900 sm:text-lg">
-            {formatPaiseToInr(totalAmountPaise)}
+            {formatMlToLiters(totalExpectedMl)}
           </p>
         </div>
         <div className="rounded-2xl border border-dairy-100 bg-white p-3 shadow-xs sm:p-4">
-          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">Counts</p>
-          <p className="mt-1 text-xs font-bold text-slate-800 sm:text-sm">
-            {deliveredCount}D · {skippedCount}S · {pendingCount}P
+          <p className="text-[11px] font-medium text-slate-500 sm:text-xs">{t.estimatedAmount}</p>
+          <p className="mt-1 text-base font-bold tabular-nums text-slate-900 sm:text-lg">
+            {formatPaiseToInr(totalEstimatedPaise)}
           </p>
         </div>
       </div>
@@ -575,7 +702,7 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
           }
           onRetry={() => void query.refetch()}
         />
-      ) : filteredItems.length === 0 ? (
+      ) : filteredSummaries.length === 0 ? (
         <EmptyState
           title={items.length === 0 ? 'No active customers yet' : 'No matching customers'}
           description={
@@ -586,17 +713,79 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
         />
       ) : (
         <div className="space-y-3">
-          {filteredItems.map((item) => (
+          {filteredSummaries.map(({ item, isLocked, draft, parsedMl, validDraftMl }) => (
             <DeliveryRowCard
               key={item.customerId}
               item={item}
-              deliveryDate={deliveryDate}
-              session={session}
+              selected={isLocked ? item.status === 'delivered' : draft.selected}
+              unit={draft.unit}
+              inputText={draft.inputText}
+              parsedMl={parsedMl}
+              validDraftMl={validDraftMl}
               isOnline={isOnline}
-              isMonthLocked={lockedCustomerIds.has(item.customerId)}
-              isSavingThisRow={savingCustomerId === item.customerId}
-              isRecentlySaved={recentlySavedCustomerId === item.customerId}
-              onSave={(payload) => saveMutation.mutate(payload)}
+              isMonthLocked={isLocked}
+              isSavingBatch={bulkMutation.isPending}
+              onToggleSelected={(nextSelected) => {
+                updateRowDraft(item.customerId, item, (prev) => {
+                  if (!nextSelected) {
+                    return { ...prev, selected: false };
+                  }
+                  const curParsed = parseQuantityInputToMl(prev.inputText, prev.unit);
+                  const restoredMl =
+                    curParsed !== null && isValidMilkQuantityMl(curParsed) && curParsed >= MILK_STEP_ML
+                      ? curParsed
+                      : item.defaultQuantityMl >= MILK_STEP_ML
+                        ? item.defaultQuantityMl
+                        : MILK_STEP_ML;
+                  return {
+                    ...prev,
+                    selected: true,
+                    inputText: formatInputForUnit(restoredMl, prev.unit),
+                  };
+                });
+              }}
+              onChangeInput={(text) => {
+                updateRowDraft(item.customerId, item, (prev) => ({
+                  ...prev,
+                  selected: true,
+                  inputText: text,
+                }));
+              }}
+              onToggleUnit={() => {
+                updateRowDraft(item.customerId, item, (prev) => {
+                  const nextUnit: 'ml' | 'L' = prev.unit === 'ml' ? 'L' : 'ml';
+                  const curParsed = parseQuantityInputToMl(prev.inputText, prev.unit);
+                  return {
+                    ...prev,
+                    unit: nextUnit,
+                    inputText: curParsed !== null ? formatInputForUnit(curParsed, nextUnit) : prev.inputText,
+                  };
+                });
+              }}
+              onSetExactMl={(nextMl) => {
+                const clamped = Math.max(0, Math.min(100_000, nextMl));
+                updateRowDraft(item.customerId, item, (prev) => ({
+                  ...prev,
+                  selected: clamped >= MILK_STEP_ML,
+                  inputText: formatInputForUnit(clamped, prev.unit),
+                }));
+              }}
+              onAdjustMl={(delta) => {
+                updateRowDraft(item.customerId, item, (prev) => {
+                  const curParsed = parseQuantityInputToMl(prev.inputText, prev.unit);
+                  const base =
+                    prev.selected && curParsed !== null && isValidMilkQuantityMl(curParsed)
+                      ? curParsed
+                      : 0;
+                  const snappedBase = Math.round(base / MILK_STEP_ML) * MILK_STEP_ML;
+                  const nextMl = Math.max(0, Math.min(100_000, snappedBase + delta));
+                  return {
+                    ...prev,
+                    selected: nextMl >= MILK_STEP_ML,
+                    inputText: formatInputForUnit(nextMl, prev.unit),
+                  };
+                });
+              }}
             />
           ))}
         </div>
@@ -604,12 +793,13 @@ export function DeliverySessionBoard({ session, title, subtitle }: DeliverySessi
 
       <ConfirmDialog
         isOpen={confirmBulkOpen}
-        title={`Mark ${pendingWithDefault} Pending Deliveries?`}
-        description={`This will record default ${session} quantities for ${pendingWithDefault} pending customers on ${formatIndianDate(deliveryDate)}. Existing Delivered and Skipped records will not be overwritten.`}
-        confirmLabel="Confirm Bulk Delivery"
+        title={t.confirmBulkTitle}
+        description={`${t.confirmBulkDescription} (${t.selectedCustomers}: ${selectedCustomerCount}, ${t.skippedCustomers}: ${skippedCustomerCount}, ${t.expectedMilk}: ${formatMlToLiters(totalExpectedMl)} · ${formatPaiseToInr(totalEstimatedPaise)} on ${formatIndianDate(deliveryDate)})`}
+        confirmLabel={t.confirmDeliveries}
+        cancelLabel={t.cancel}
         isBusy={bulkMutation.isPending}
         onCancel={() => setConfirmBulkOpen(false)}
-        onConfirm={() => bulkMutation.mutate({ deliveryDate, session })}
+        onConfirm={handleConfirmBulkSubmit}
       />
     </section>
   );

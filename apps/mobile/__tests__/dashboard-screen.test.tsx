@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { DashboardScreenView } from '../src/components/dashboard/DashboardScreenView';
+import { LanguageProvider } from '../src/context/LanguageContext';
 import { useAuth } from '../src/context/AuthContext';
 import { getKolkataCurrentMonth, getKolkataToday } from '../src/lib/format';
 
@@ -164,16 +165,18 @@ describe('DashboardScreenView', () => {
       defaultOptions: { queries: { retry: false } },
     });
 
-    const { getByTestId } = await render(
+    const { getByTestId, getByText } = await render(
       <QueryClientProvider client={qc}>
-        <DashboardScreenView
-          navigation={{
-            onMorningDelivery: onMorning,
-            onEveningDelivery: onEvening,
-            onCustomers,
-            onPayments,
-          }}
-        />
+        <LanguageProvider>
+          <DashboardScreenView
+            navigation={{
+              onMorningDelivery: onMorning,
+              onEveningDelivery: onEvening,
+              onCustomers,
+              onPayments,
+            }}
+          />
+        </LanguageProvider>
       </QueryClientProvider>
     );
 
@@ -188,6 +191,13 @@ describe('DashboardScreenView', () => {
     expect(getByTestId('kpi-pending-count').props.children).toBe(1);
     expect(getByTestId('kpi-monthly-collections').props.children).toBe('₹5,000.00');
     expect(getByTestId('kpi-monthly-outstanding').props.children).toBe('₹2,800.00');
+
+    // Toggle EN -> తెలుగు updates Dashboard metrics & quick actions to Telugu
+    await fireEvent.press(getByTestId('dashboard-language-toggle'));
+    expect(getByText('నేటి మొత్తం పాలు')).toBeTruthy();
+    expect(getByText('ఉదయం డెలివరీ')).toBeTruthy();
+    await fireEvent.press(getByTestId('dashboard-language-toggle'));
+    expect(getByText("Today's Total Milk")).toBeTruthy();
 
     await fireEvent.press(getByTestId('qa-morning-delivery'));
     await fireEvent.press(getByTestId('qa-evening-delivery'));

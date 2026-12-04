@@ -6,6 +6,7 @@ import { DairyCard } from '../../components/ui/DairyCard';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import {
   DAIRY_COLORS,
   DAIRY_RADIUS,
@@ -16,14 +17,15 @@ import {
 export default function MoreTabScreen() {
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const { language, t, toggleLanguage } = useLanguage();
   const [signingOut, setSigningOut] = useState(false);
   const isOwner = user?.role === 'owner';
 
   const handleConfirmSignOut = () => {
-    Alert.alert('Sign Out', 'Sign out of My Dairy on this phone?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t.signOut, t.signOut, [
+      { text: t.cancel, style: 'cancel' },
       {
-        text: 'Sign Out',
+        text: t.signOut,
         style: 'destructive',
         onPress: () => {
           setSigningOut(true);
@@ -51,14 +53,39 @@ export default function MoreTabScreen() {
         </View>
       </DairyCard>
 
-      <Text style={styles.sectionTitle}>Operations &amp; Admin</Text>
+      <Text style={styles.sectionTitle}>Language / భాష</Text>
+      <Pressable
+        testID="more-language-toggle"
+        accessibilityRole="button"
+        accessibilityLabel={`Switch language to ${t.switchLanguageTo}`}
+        onPress={toggleLanguage}
+      >
+        <DairyCard style={styles.menuCard}>
+          <View style={styles.menuRow}>
+            <Ionicons name="language-outline" size={22} color={DAIRY_COLORS.primary700} />
+            <View style={styles.menuTextCol}>
+              <Text style={styles.menuTitle}>
+                {language === 'en' ? 'English (Switch to తెలుగు)' : 'తెలుగు (Switch to English)'}
+              </Text>
+              <Text style={styles.menuSub}>
+                {language === 'en'
+                  ? 'Tap to view all screens in Telugu'
+                  : 'అన్ని వివరాలను ఇంగ్లీషులోకి మార్చండి'}
+              </Text>
+            </View>
+            <StatusBadge tone="success" label={language === 'en' ? 'EN → తెలుగు' : 'తెలుగు → EN'} />
+          </View>
+        </DairyCard>
+      </Pressable>
+
+      <Text style={[styles.sectionTitle, { marginTop: DAIRY_SPACING.md }]}>Operations &amp; Admin</Text>
       <View style={styles.menuList}>
         <Pressable onPress={() => router.push('/billing')}>
           <DairyCard style={styles.menuCard}>
             <View style={styles.menuRow}>
               <Ionicons name="receipt-outline" size={22} color={DAIRY_COLORS.primary700} />
               <View style={styles.menuTextCol}>
-                <Text style={styles.menuTitle}>Monthly Billing</Text>
+                <Text style={styles.menuTitle}>{t.headerBilling}</Text>
                 <Text style={styles.menuSub}>
                   {isOwner
                     ? 'Generate, review & finalize monthly bills'
@@ -75,7 +102,7 @@ export default function MoreTabScreen() {
             <View style={styles.menuRow}>
               <Ionicons name="bar-chart-outline" size={22} color={DAIRY_COLORS.primary700} />
               <View style={styles.menuTextCol}>
-                <Text style={styles.menuTitle}>Reports</Text>
+                <Text style={styles.menuTitle}>{t.headerReports}</Text>
                 <Text style={styles.menuSub}>
                   Daily, Morning/Evening, Missed, Outstanding &amp; Monthly ₹ reports
                 </Text>
@@ -90,7 +117,7 @@ export default function MoreTabScreen() {
             <View style={styles.menuRow}>
               <Ionicons name="settings-outline" size={22} color={DAIRY_COLORS.primary700} />
               <View style={styles.menuTextCol}>
-                <Text style={styles.menuTitle}>Settings &amp; Security</Text>
+                <Text style={styles.menuTitle}>{t.headerSettings}</Text>
                 <Text style={styles.menuSub}>
                   {isOwner
                     ? 'Dairy rates, Manager accounts, Active devices & Audit logs'
@@ -117,7 +144,7 @@ export default function MoreTabScreen() {
       >
         <Ionicons name="log-out-outline" size={20} color={DAIRY_COLORS.dangerText} />
         <Text style={styles.logoutText}>
-          {signingOut ? 'Signing Out...' : 'Sign Out'}
+          {signingOut ? 'Signing Out...' : t.signOut}
         </Text>
       </Pressable>
     </ScreenContainer>

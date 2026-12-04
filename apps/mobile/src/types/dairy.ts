@@ -1,5 +1,5 @@
 export type DeliverySession = 'morning' | 'evening';
-export type DeliveryStatus = 'delivered' | 'skipped';
+export type DeliveryStatus = 'pending' | 'delivered' | 'skipped';
 export type BillStatus = 'open' | 'finalized' | 'paid';
 
 export interface CustomerRecord {
@@ -87,12 +87,39 @@ export interface CashPaymentRecord {
   createdAt: string;
 }
 
+export interface SummarySessionTotals {
+  litersMl: number;
+  amountPaise: number;
+  recordedCount: number;
+  deliveredCount?: number;
+  skippedCount?: number;
+  pendingCount?: number;
+}
+
+export interface BulkDeliveryEntryInput {
+  customer_id: string;
+  quantity_ml: number;
+  status: DeliveryStatus;
+  notes?: string;
+}
+
+export interface BulkDeliveryResult {
+  date: string;
+  session: DeliverySession;
+  totalCount: number;
+  deliveredCount: number;
+  skippedCount: number;
+  pendingCount: number;
+  totalDeliveredMl: number;
+  totalAmountPaise: number;
+}
+
 export interface SummaryReportData {
   date: string;
   month: string;
   activeCustomers: number;
-  todayMorning: { litersMl: number; amountPaise: number; recordedCount: number };
-  todayEvening: { litersMl: number; amountPaise: number; recordedCount: number };
+  todayMorning: SummarySessionTotals;
+  todayEvening: SummarySessionTotals;
   monthly: {
     totalMl: number;
     milkAmountPaise: number;

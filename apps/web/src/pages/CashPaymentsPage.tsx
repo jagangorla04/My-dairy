@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/StateViews';
 import { StatusBadge } from '../components/ui/StatusBadge';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ApiClientError,
   listCashPayments,
@@ -23,6 +24,7 @@ import { useNetworkStatus } from '../lib/pwa';
 
 export function CashPaymentsPage() {
   const [searchParams] = useSearchParams();
+  const { t } = useLanguage();
   const isOnline = useNetworkStatus();
   const queryClient = useQueryClient();
 
@@ -120,12 +122,12 @@ export function CashPaymentsPage() {
   return (
     <section className="space-y-4 sm:space-y-5">
       <PageHeader
-        title="Cash Payments"
+        title={t.cashPaymentsTitle}
         subtitle="Record cash-only customer collections in ₹."
         badge={
           <StatusBadge
             tone="success"
-            label={`Collected: ${formatPaiseToInr(totalCollectedPaise)}`}
+            label={`${t.monthlyCollections}: ${formatPaiseToInr(totalCollectedPaise)}`}
           />
         }
       />
@@ -149,7 +151,7 @@ export function CashPaymentsPage() {
         onSubmit={handleSubmit}
         className="space-y-4 rounded-2xl border border-dairy-100 bg-white p-4 shadow-xs sm:p-6"
       >
-        <h2 className="text-lg font-bold text-slate-900">Record Cash Received</h2>
+        <h2 className="text-lg font-bold text-slate-900">{t.recordCashPayment}</h2>
 
         {formError ? (
           <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900">
