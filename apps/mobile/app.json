@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "My Dairy",
-    "slug": "my-dairy",
+    "slug": "mana-dairy",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -47,7 +47,16 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiBaseUrl": "https://my-dairy-api-production.jagangorla04.workers.dev"
-    }
+      "apiBaseUrl": "https://my-dairy-api-production.jagangorla04.workers.dev",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "a3f2c112-f0a7-4d3e-afe3-652f7d36a5a6"
+      }
+    },
+    "owner": "manadairy"
   }
 }
