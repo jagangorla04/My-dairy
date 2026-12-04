@@ -1,4 +1,4 @@
-import { Download, LogOut, Menu, Milk, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
+import { Download, LogOut, Menu, RefreshCw, Wifi, WifiOff, X } from 'lucide-react';
 import { useState } from 'react';
 import { APP_CONFIG } from '../../config/app-config';
 import { useAuth } from '../../context/AuthContext';
@@ -37,9 +37,11 @@ export function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderProps) {
           </button>
 
           <div className="flex min-w-0 items-center gap-2 lg:hidden">
-            <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-dairy-700 text-white min-[360px]:flex">
-              <Milk className="h-5 w-5" aria-hidden="true" />
-            </div>
+            <img
+              src="/icons/icon-192.png"
+              alt="My Dairy logo"
+              className="hidden h-9 w-9 shrink-0 rounded-xl object-cover min-[360px]:block"
+            />
             <div className="min-w-0">
               <span className="block whitespace-nowrap text-[15px] font-bold leading-tight text-dairy-900 sm:text-base">
                 {APP_CONFIG.appName}

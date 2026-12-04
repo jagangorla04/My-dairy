@@ -1,4 +1,3 @@
-import { Milk } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { APP_CONFIG } from '../../config/app-config';
 import { NAV_ITEMS } from '../../config/navigation';
@@ -10,9 +9,11 @@ export function Sidebar() {
       className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-72 lg:flex-col lg:border-r lg:border-dairy-100 lg:bg-white"
     >
       <div className="flex h-20 items-center gap-3 border-b border-dairy-100 px-6">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-dairy-700 text-white shadow-xs">
-          <Milk className="h-6 w-6" aria-hidden="true" />
-        </div>
+        <img
+          src="/icons/icon-192.png"
+          alt="My Dairy logo"
+          className="h-11 w-11 rounded-xl object-cover shadow-xs"
+        />
         <div>
           <p className="text-lg font-bold tracking-tight text-dairy-900">{APP_CONFIG.appName}</p>
           <p className="text-xs font-medium text-slate-500">

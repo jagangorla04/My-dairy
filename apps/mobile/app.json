@@ -11,7 +11,7 @@
       "package": "com.mydairy.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#15803d",
+        "backgroundColor": "#2D9B52",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "blockedPermissions": [
@@ -36,9 +36,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#15803d",
+          "backgroundColor": "#2D9B52",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 140
+          "imageWidth": 200
         }
       ]
     ],

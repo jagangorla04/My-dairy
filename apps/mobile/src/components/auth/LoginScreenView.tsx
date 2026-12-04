@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -99,9 +100,11 @@ export function LoginScreenView({ onSignedIn }: { onSignedIn?: () => void }) {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.brandHeader}>
-            <View style={styles.logoCircle}>
-              <Ionicons name="water" size={32} color={DAIRY_COLORS.white} />
-            </View>
+            <Image
+              source={require('../../../assets/images/icon.png')}
+              style={styles.logoImage}
+              accessibilityLabel="Mana Dairy logo"
+            />
             <Text style={styles.brandTitle}>My Dairy</Text>
             <Text style={styles.brandSubtitle}>
               Daily Milk Deliveries, Billing &amp; Cash Collection
@@ -279,13 +282,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: DAIRY_SPACING.xl,
   },
-  logoCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: DAIRY_COLORS.primary700,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 96,
+    height: 96,
+    borderRadius: 24,
     marginBottom: DAIRY_SPACING.md,
   },
   brandTitle: {
