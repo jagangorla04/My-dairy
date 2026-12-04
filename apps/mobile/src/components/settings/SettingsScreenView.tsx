@@ -33,6 +33,7 @@ import {
   TOUCH_TARGET_MIN_HEIGHT,
 } from '../../theme/tokens';
 import type { AuthUser } from '../../types/auth';
+import { AppUpdateBanner } from '../ui/AppUpdateBanner';
 import { DairyCard } from '../ui/DairyCard';
 import { ScreenContainer } from '../ui/ScreenContainer';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -245,6 +246,8 @@ export function SettingsScreenView() {
         />
       }
     >
+      <AppUpdateBanner showAlways />
+
       {/* 1. Dairy Information */}
       <Text style={styles.sectionTitle}>Dairy Information</Text>
       <DairyCard style={styles.card}>

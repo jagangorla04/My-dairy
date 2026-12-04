@@ -23,6 +23,12 @@ export class HealthService {
         connected: dbStatus.connected,
         schemaReady: dbStatus.schemaReady,
       },
+      mobileApp: {
+        latestVersion: this.config.mobileLatestVersion,
+        latestVersionCode: this.config.mobileLatestVersionCode,
+        otaChannel: 'production',
+        apkUrl: this.config.mobileApkUrl,
+      },
     };
   }
 }

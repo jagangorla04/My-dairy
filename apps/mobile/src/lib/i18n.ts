@@ -69,6 +69,15 @@ export interface MobileTranslations {
   addCustomer: string;
   recordCashPayment: string;
   generateBills: string;
+  appUpdates: string;
+  checkForUpdates: string;
+  checkingUpdates: string;
+  updateAvailableTitle: string;
+  updateAvailableDesc: string;
+  updateNow: string;
+  updatingApp: string;
+  appUpToDate: string;
+  currentVersionLabel: string;
 }
 
 const EN: MobileTranslations = {
@@ -140,6 +149,15 @@ const EN: MobileTranslations = {
   addCustomer: 'Add Customer',
   recordCashPayment: 'Record Cash Payment',
   generateBills: 'Generate Bills',
+  appUpdates: 'App Updates',
+  checkForUpdates: 'Check for Updates',
+  checkingUpdates: 'Checking...',
+  updateAvailableTitle: 'New Update Available!',
+  updateAvailableDesc: 'A newer version of My Dairy is ready to install.',
+  updateNow: 'Update Now',
+  updatingApp: 'Updating App...',
+  appUpToDate: 'App is up to date',
+  currentVersionLabel: 'Installed Version',
 };
 
 const TE: MobileTranslations = {
@@ -211,6 +229,15 @@ const TE: MobileTranslations = {
   addCustomer: 'కొత్త కస్టమర్',
   recordCashPayment: 'నగదు చెల్లింపు నమోదు',
   generateBills: 'బిల్లులు తయారు చేయండి',
+  appUpdates: 'యాప్ అప్‌డేట్‌లు',
+  checkForUpdates: 'అప్‌డేట్ చూడండి',
+  checkingUpdates: 'తనిఖీ చేస్తోంది...',
+  updateAvailableTitle: 'కొత్త అప్‌డేట్ సిద్ధంగా ఉంది!',
+  updateAvailableDesc: 'మన డెయిరీ కొత్త వెర్షన్ అందుబాటులో ఉంది.',
+  updateNow: 'ఇప్పుడే అప్‌డేట్ చేయండి',
+  updatingApp: 'అప్‌డేట్ అవుతోంది...',
+  appUpToDate: 'మీ యాప్ తాజాగా ఉంది',
+  currentVersionLabel: 'ప్రస్తుత వెర్షన్',
 };
 
 export function getTranslations(lang: AppLanguage): MobileTranslations {

@@ -7,6 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AppUpdateProvider } from '../context/AppUpdateContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { LanguageProvider, useLanguage } from '../context/LanguageContext';
 import { DAIRY_COLORS } from '../theme/tokens';
@@ -103,8 +104,10 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <LanguageProvider>
           <AuthProvider>
-            <StatusBar style="light" />
-            <RootNavigator />
+            <AppUpdateProvider>
+              <StatusBar style="light" />
+              <RootNavigator />
+            </AppUpdateProvider>
           </AuthProvider>
         </LanguageProvider>
       </QueryClientProvider>

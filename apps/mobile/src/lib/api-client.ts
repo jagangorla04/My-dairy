@@ -55,6 +55,12 @@ export interface HealthStatus {
     connected: boolean;
     schemaReady: boolean;
   };
+  mobileApp?: {
+    latestVersion: string;
+    latestVersionCode: number;
+    otaChannel: string;
+    apkUrl: string | null;
+  };
 }
 
 export class ApiClientError extends Error {

@@ -32,3 +32,22 @@ jest.mock('expo-crypto', () => {
     }),
   };
 });
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    expoConfig: {
+      version: '1.1.0',
+      android: { versionCode: 2 },
+    },
+  },
+}));
+
+jest.mock('expo-updates', () => ({
+  isEnabled: false,
+  channel: 'production',
+  updateId: null,
+  checkForUpdateAsync: jest.fn(async () => ({ isAvailable: false })),
+  fetchUpdateAsync: jest.fn(async () => ({ isNew: false })),
+  reloadAsync: jest.fn(async () => undefined),
+}));

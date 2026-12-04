@@ -31,6 +31,7 @@ import {
   DAIRY_SPACING,
   TOUCH_TARGET_MIN_HEIGHT,
 } from '../../theme/tokens';
+import { AppUpdateBanner } from '../ui/AppUpdateBanner';
 import { DairyCard } from '../ui/DairyCard';
 import { ScreenContainer } from '../ui/ScreenContainer';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -204,6 +205,8 @@ export function DashboardScreenView({ navigation }: { navigation: DashboardNavig
           />
         </View>
       </DairyCard>
+
+      <AppUpdateBanner />
 
       {summaryQuery.isLoading && !summary ? (
         <DairyCard style={styles.loadingCard}>

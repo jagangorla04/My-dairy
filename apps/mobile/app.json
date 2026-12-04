@@ -2,14 +2,23 @@
   "expo": {
     "name": "My Dairy",
     "slug": "mana-dairy",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a3f2c112-f0a7-4d3e-afe3-652f7d36a5a6",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "icon": "./assets/images/icon.png",
     "scheme": "mydairy",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.mydairy.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#2D9B52",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
@@ -33,6 +42,7 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-updates",
       [
         "expo-splash-screen",
         {

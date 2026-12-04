@@ -8,6 +8,9 @@ export interface WorkerEnv {
   APP_TIMEZONE?: string;
   CORS_ALLOWED_ORIGIN?: string;
   CSRF_SECRET?: string;
+  MOBILE_LATEST_VERSION?: string;
+  MOBILE_LATEST_VERSION_CODE?: string;
+  MOBILE_APK_URL?: string;
 }
 
 const envVarsSchema = z.object({
@@ -16,6 +19,9 @@ const envVarsSchema = z.object({
   APP_TIMEZONE: z.string().trim().min(1).default('Asia/Kolkata'),
   CORS_ALLOWED_ORIGIN: z.string().trim().optional(),
   CSRF_SECRET: z.string().optional(),
+  MOBILE_LATEST_VERSION: z.string().trim().min(1).default('1.1.0'),
+  MOBILE_LATEST_VERSION_CODE: z.coerce.number().int().min(1).default(2),
+  MOBILE_APK_URL: z.string().trim().optional(),
 });
 
 export interface AppConfig {
@@ -24,6 +30,9 @@ export interface AppConfig {
   timezone: string;
   allowedOrigins: string[];
   csrfSecret: string;
+  mobileLatestVersion: string;
+  mobileLatestVersionCode: number;
+  mobileApkUrl: string | null;
 }
 
 const DEV_FALLBACK_CSRF_SECRET = 'local-dev-only-csrf-secret-change-in-production';
@@ -39,6 +48,9 @@ export function parseAppConfig(env: WorkerEnv): AppConfig {
     APP_TIMEZONE: env.APP_TIMEZONE,
     CORS_ALLOWED_ORIGIN: env.CORS_ALLOWED_ORIGIN,
     CSRF_SECRET: env.CSRF_SECRET,
+    MOBILE_LATEST_VERSION: env.MOBILE_LATEST_VERSION,
+    MOBILE_LATEST_VERSION_CODE: env.MOBILE_LATEST_VERSION_CODE,
+    MOBILE_APK_URL: env.MOBILE_APK_URL,
   });
 
   if (!parsed.success) {
@@ -89,5 +101,8 @@ export function parseAppConfig(env: WorkerEnv): AppConfig {
     timezone: parsed.data.APP_TIMEZONE,
     allowedOrigins,
     csrfSecret: resolvedCsrfSecret,
+    mobileLatestVersion: parsed.data.MOBILE_LATEST_VERSION,
+    mobileLatestVersionCode: parsed.data.MOBILE_LATEST_VERSION_CODE,
+    mobileApkUrl: parsed.data.MOBILE_APK_URL && parsed.data.MOBILE_APK_URL.length > 0 ? parsed.data.MOBILE_APK_URL : null,
   };
 }

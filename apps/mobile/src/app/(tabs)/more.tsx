@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppUpdateBanner } from '../../components/ui/AppUpdateBanner';
 import { DairyCard } from '../../components/ui/DairyCard';
 import { ScreenContainer } from '../../components/ui/ScreenContainer';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -52,6 +53,9 @@ export default function MoreTabScreen() {
           />
         </View>
       </DairyCard>
+
+      <Text style={styles.sectionTitle}>{t.appUpdates}</Text>
+      <AppUpdateBanner showAlways />
 
       <Text style={styles.sectionTitle}>Language / భాష</Text>
       <Pressable

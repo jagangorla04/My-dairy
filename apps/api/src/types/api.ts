@@ -35,4 +35,10 @@ export interface HealthStatusData {
     connected: boolean;
     schemaReady: boolean;
   };
+  mobileApp?: {
+    latestVersion: string;
+    latestVersionCode: number;
+    otaChannel: string;
+    apkUrl: string | null;
+  };
 }
